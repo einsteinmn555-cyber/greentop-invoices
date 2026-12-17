@@ -40,7 +40,7 @@ async function renderInvoice(d,link){
  const ids=['number','issue','customer','phone','start','time','pickup','destination','vehicle',...extra[d.type].map(x=>x[0]).filter(x=>!['start','time'].includes(x)),'payment','paymentDate','notes'];
  const printable={...d};if(trip){printable.customer=fmt(d.customer).replace(/^عميل\s*[—–-]\s*(?=\+?\d)/,'');}
  const labelRows=ids.filter(id=>fmt(d[id])&&!(id==='customer'&&fmt(d.customer).replace(/\D/g,'')===fmt(d.phone).replace(/\D/g,'')&&/^عميل\s*[—-]/.test(d.customer))).map(id=>[...labels[id],['issue','start','end','paymentDate'].includes(id)?displayDate(d[id]):id==='time'?displayTime(d[id]):printable[id]]);
- const rowInfo=labelRows.map(([label,en,value])=>({label,en,value:lines(value,455,25,true)}));const rowHeight=r=>Math.max(58,r.value.length*34+22);const sum=rowInfo.reduce((s,r)=>s+rowHeight(r),0);const height=300+sum+(trip?665:740);canvas.height=height;c=canvas.getContext('2d');c.fillStyle=bg;c.fillRect(0,0,1000,height);c.strokeStyle=accent;c.lineWidth=4;c.strokeRect(22,22,956,height-44);
+ const rowInfo=labelRows.map(([label,en,value])=>({label,en,value:lines(value,455,25,true)}));const rowHeight=r=>Math.max(58,r.value.length*34+22);const sum=rowInfo.reduce((s,r)=>s+rowHeight(r),0);const height=300+sum+(trip?705:740);canvas.height=height;c=canvas.getContext('2d');c.fillStyle=bg;c.fillRect(0,0,1000,height);c.strokeStyle=accent;c.lineWidth=4;c.strokeRect(22,22,956,height-44);
  if(d.type==='rental'){c.setLineDash([10,10]);c.strokeRect(35,35,930,height-70);c.setLineDash([]);}
  c.fillStyle=accent;c.fillRect(36,36,928,150);
  const logo=new Image();logo.crossOrigin='anonymous';logo.src='/assets/green-top-logo.webp';await new Promise((res,rej)=>{if(logo.complete&&logo.naturalWidth)return res();logo.onload=res;logo.onerror=()=>rej(Error('تعذّر تحميل شعار الشركة.'));});
@@ -72,7 +72,7 @@ async function renderInvoice(d,link){
   c.beginPath();c.moveTo(-22,45);c.bezierCurveTo(-2,36,10,48,23,44);c.bezierCurveTo(9,51,-3,43,-22,45);c.fill();
   c.restore();
  }else{text(statuses[d.status],trip?704:850,y+67,19,trip?'#fff':accent,'center',true);text(d.status==='partial'?'PARTIALLY PAID':'UNPAID',trip?704:850,y+94,14,trip?'#fff':accent,'center',true);}
- y+=165;renderQr(c,link,54,y,4);text('امسح الرمز لعرض الفاتورة',938,y+32,23,accent,'right',true);text('الحجز: 41151818  |  خدمة العملاء: 67794281',938,y+68,24,accent,'right',true);text('info@greentaxikw.com',938,y+104,22,accent);text('www.greentaxikw.com',938,y+140,22,accent);text(company,938,y+176,22,accent);
+ y+=165;renderQr(c,link,54,y,4);text('امسح الرمز لعرض الفاتورة',938,y+32,23,accent,'right',true);text('الحجز: 41151818  |  خدمة العملاء: 67794281',938,y+68,24,accent,'right',true);text(trip?'البريد الإلكتروني: info@greentaxikw.com':'info@greentaxikw.com',938,y+104,22,accent);text('www.greentaxikw.com',938,y+140,22,accent);text(company,938,y+176,22,accent);
  if(!trip)text('ترخيص رقم : 2024/24966  |  سجل تجاري : 509275',938,y+212,22,accent);
  // Deterministic company ink impression: independent of other invoice rendering.
  const stamp=document.createElement('canvas');stamp.width=640;stamp.height=192;const s=stamp.getContext('2d',{willReadFrequently:true});
@@ -101,7 +101,7 @@ async function renderInvoice(d,link){
  const side=rnd()<.5?0:1,spot=65+rnd()*510,edge=side?174:18,dir=side?1:-1;
  for(let n=0;n<38+rnd()*40;n++){const x=spot+(rnd()+rnd()-1)*45,yy=edge+dir*(rnd()**2)*8;s.globalAlpha=.10+rnd()*.28;s.beginPath();s.ellipse(x,yy,.25+rnd()*1.15,.18+rnd()*.55,rnd()*Math.PI,0,Math.PI*2);s.fill();}
  s.globalAlpha=.19;s.beginPath();s.moveTo(spot-12,edge+dir*2);s.quadraticCurveTo(spot+1,edge+dir*5,spot+18,edge+dir*2.8);s.quadraticCurveTo(spot+3,edge+dir*3,spot-12,edge+dir*2);s.fill();
- c.save();if(trip){c.translate(280+dx*.5,y+250+dy*.5);c.rotate(angle);c.globalAlpha=opacity;c.drawImage(stamp,-218,-66,436,132);}else{c.translate(393+dx,stampY+dy);c.rotate(angle);c.globalAlpha=opacity;c.drawImage(stamp,-306,-92,612,184);}c.restore();
+ c.save();if(trip){c.translate(268+dx*.5,y+263+dy*.5);c.rotate(angle);c.globalAlpha=opacity;c.drawImage(stamp,-218,-66,436,132);}else{c.translate(393+dx,stampY+dy);c.rotate(angle);c.globalAlpha=opacity;c.drawImage(stamp,-306,-92,612,184);}c.restore();
  if(trip){
   c.strokeStyle=accent;c.lineWidth=1.6;c.beginPath();c.moveTo(185,y+351);c.lineTo(335,y+351);c.moveTo(665,y+351);c.lineTo(815,y+351);c.stroke();
   text('GreenTop_Rotana',500,y+362,35,accent,'center',true);
