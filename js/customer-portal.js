@@ -53,7 +53,7 @@
         this.shortCode = shortPath?.[1] || '';
 
         if (!this.token && !this.shortCode) {
-          this.showError('افتح رابط الفاتورة الذي أرسلته لك جرين توب.');
+          this.showError('الرابط غير صحيح أو لم يعد متاحًا.');
           return;
         }
 
