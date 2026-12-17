@@ -53,7 +53,7 @@ async function renderInvoice(d,link){
   const mask=wc.getImageData(0,0,530,530),p=mask.data;
   for(let i=0;i<p.length;i+=4){const lum=.2126*p[i]+.7152*p[i+1]+.0722*p[i+2];const alpha=Math.max(0,Math.min(1,(lum-38)/115));p[i]=p[i+1]=p[i+2]=40;p[i+3]=Math.round(p[i+3]*alpha);}
   wc.putImageData(mask,0,0);
-  c.save();c.beginPath();c.rect(44,191,912,height-225);c.clip();c.globalAlpha=.038;
+  c.save();c.beginPath();c.rect(44,191,912,height-225);c.clip();c.globalAlpha=.025;
   // Large, pale crest, fitted to the printable sheet rather than a small central mark.
   c.drawImage(wm,45,191,910,height-225);c.restore();
  }
