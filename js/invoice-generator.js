@@ -42,7 +42,13 @@ async function renderInvoice(d,link){
  const ids=['number','issue','customer','phone','start','time','pickup','destination','vehicle',...extra[d.type].map(x=>x[0]).filter(x=>!['start','time'].includes(x)),'payment','paymentDate','notes'];
  const printable={...d};if(trip){const kids=Number(d.children)||0,adults=Number(d.passengers)-kids;if(kids>0){const ar=kids===1?'طفل':kids===2?'طفلين':kids+' أطفال';const en=kids===1?'1 child':kids+' children';printable.passengers='\u2066'+adults+' + '+ar+'\u2069 | \u2066'+adults+' + '+en+'\u2069';}printable.customer=fmt(d.customer).replace(/^عميل\s*[—–-]\s*(?=\+?\d)/,'');if(fmt(d.route))printable.vehicle=tripVehicle(d);}
  const labelRows=ids.filter(id=>(!trip||!['children','route'].includes(id))&&fmt(printable[id])&&!(id==='customer'&&fmt(d.customer).replace(/\D/g,'')===fmt(d.phone).replace(/\D/g,'')&&/^عميل\s*[—-]/.test(d.customer))).map(id=>[id,...labels[id],['issue','start','end','paymentDate'].includes(id)?displayDate(d[id]):id==='time'?displayTime(d[id]):printable[id]]);
- const rowTop=trip?175:300,bodySize=trip?24:25,bodyWidth=trip?575:455,lineStep=trip?27:34;const rowInfo=labelRows.map(([id,label,en,value])=>({id,label,en,value:lines(String(value),bodyWidth,bodySize,true)}));const rowHeight=r=>trip?Math.max(37,r.value.length*lineStep+10):Math.max(58,r.value.length*34+22);const sum=rowInfo.reduce((s,r)=>s+rowHeight(r),0);const height=rowTop+sum+(trip?568:860);if(trip)canvas.dataset.paper='a4';canvas.width=2000;canvas.height=height*2;c=canvas.getContext('2d');c.scale(2,2);c.fillStyle=bg;c.fillRect(0,0,1000,height);c.strokeStyle=accent;c.lineWidth=4;c.strokeRect(22,22,956,height-44);
+ const rowTop=trip?175:300,bodySize=trip?24:25,bodyWidth=trip?575:455,lineStep=trip?27:34;const rowInfo=labelRows.map(([id,label,en,value])=>({id,label,en,value:lines(String(value),bodyWidth,bodySize,true)}));const baseRowHeight=r=>trip?Math.max(37,r.value.length*lineStep+10):Math.max(58,r.value.length*34+22);
+ const a4Height=1414.5,baseSum=rowInfo.reduce((s,r)=>s+baseRowHeight(r),0),naturalHeight=rowTop+baseSum+(trip?568:860);
+ // Fill the A4 sheet naturally: extra height is distributed through the rows, not blank outer bands.
+ const rowExtra=trip?Math.max(0,a4Height-naturalHeight)/Math.max(1,rowInfo.length):0;
+ const rowHeight=r=>baseRowHeight(r)+rowExtra;
+ const sum=rowInfo.reduce((s,r)=>s+rowHeight(r),0),height=trip?Math.max(a4Height,rowTop+sum+568):rowTop+sum+860;
+ canvas.width=2000;canvas.height=Math.round(height*2);c=canvas.getContext('2d');c.scale(2,2);c.fillStyle=bg;c.fillRect(0,0,1000,height);c.strokeStyle=accent;c.lineWidth=4;if(!trip)c.strokeRect(22,22,956,height-44);
  if(d.type==='rental'){c.setLineDash([10,10]);c.strokeRect(35,35,930,height-70);c.setLineDash([]);}
  c.fillStyle=accent;c.fillRect(36,36,928,trip?94:150);
  const logo=new Image();logo.crossOrigin='anonymous';logo.src='/assets/green-top-logo.webp';await new Promise((res,rej)=>{if(logo.complete&&logo.naturalWidth)return res();logo.onload=res;logo.onerror=()=>rej(Error('تعذّر تحميل شعار الشركة.'));});
@@ -73,7 +79,7 @@ async function renderInvoice(d,link){
  else if(id==='phone'){c.lineWidth=3.6;c.beginPath();c.moveTo(-6,-7);c.quadraticCurveTo(-7,4,7,7);c.stroke();c.beginPath();c.moveTo(-6,-7);c.lineTo(-3,-3);c.moveTo(7,7);c.lineTo(3,4);c.stroke();}
  else {c.beginPath();c.roundRect(-7,-9,14,18,2);c.stroke();for(const k of [-4,0,4]){c.beginPath();c.moveTo(-4,k);c.lineTo(4,k);c.stroke();}}
  c.restore();}
- let y=rowTop;for(const [i,row] of rowInfo.entries()){const h=rowHeight(row);if(!trip&&d.type!=='subscription'){c.fillStyle=i%2?'#fffdf7':'#fdfaf0';c.fillRect(48,y,904,h-4);}c.strokeStyle='#c9c4aa';c.lineWidth=1;c.beginPath();c.moveTo(48,y+h-2);c.lineTo(952,y+h-2);c.stroke();rowIcon(row.id,938,y+(trip?18:26));text(row.label,921,y+(trip?25:35),trip?20:22,textInk,'right',true);text(row.en,trip?55:72,y+(trip?25:35),trip?18:20,secondaryInk,'left',true);row.value.forEach((v,j)=>{font(bodySize,true);c.fillStyle=bodyInk;c.textAlign='center';c.direction=/[\u0600-\u06ff]/.test(v)?'rtl':'ltr';c.fillText(v,500,y+(trip?25:34)+j*lineStep,bodyWidth);});y+=h;}
+ let y=rowTop;for(const [i,row] of rowInfo.entries()){const h=rowHeight(row);if(!trip&&d.type!=='subscription'){c.fillStyle=i%2?'#fffdf7':'#fdfaf0';c.fillRect(48,y,904,h-4);}c.strokeStyle='#c9c4aa';c.lineWidth=1;c.beginPath();c.moveTo(48,y+h-2);c.lineTo(952,y+h-2);c.stroke();const rowPad=trip?rowExtra/2:0;rowIcon(row.id,938,y+(trip?18:26)+rowPad);text(row.label,921,y+(trip?25:35)+rowPad,trip?20:22,textInk,'right',true);text(row.en,trip?55:72,y+(trip?25:35)+rowPad,trip?18:20,secondaryInk,'left',true);row.value.forEach((v,j)=>{font(bodySize,true);c.fillStyle=bodyInk;c.textAlign='center';c.direction=/[\u0600-\u06ff]/.test(v)?'rtl':'ltr';c.fillText(v,500,y+(trip?25:34)+rowPad+j*lineStep,bodyWidth);});y+=h;}
  const stampY=y+210; y+=trip?6:420;
  // Integrated payment panel, with a soft transition into the bronze seal.
  c.fillStyle=accent;if(trip){c.beginPath();c.roundRect(48,y,904,106,9);c.fill();}else{c.fillRect(48,y,650,146);}
@@ -173,11 +179,21 @@ async function renderInvoice(d,link){
   c.fillStyle='#e4e9ce';c.beginPath();c.roundRect(48,y+375,904,36,9);c.fill();
   c.save();c.direction='rtl';font(20,true);c.fillStyle=textInk;c.textAlign='center';c.fillText('يرجى تقييم الرحلة بعد انتهائها من خلال رابط التقييم الموجود في بوابة الفواتير.',500,y+401,865);c.restore();
  }
+ // All trip pages have the same A4 aspect ratio and edge-to-edge paper color.
+ // Long content fits proportionately within the colored sheet; the frame always stays at the paper edge.
+ if(trip){
+  const page=document.createElement('canvas');page.width=2000;page.height=2829;page.dataset.paper='a4';
+  const pc=page.getContext('2d');pc.fillStyle=bg;pc.fillRect(0,0,page.width,page.height);
+  const fit=Math.min(page.width/canvas.width,page.height/canvas.height),cw=canvas.width*fit,ch=canvas.height*fit;
+  pc.drawImage(canvas,(page.width-cw)/2,(page.height-ch)/2,cw,ch);
+  pc.strokeStyle=accent;pc.lineWidth=8;pc.strokeRect(44,44,page.width-88,page.height-88);
+  return page;
+ }
  return canvas;
 }
 function pdfFromCanvas(canvas,name){
  const b=atob(canvas.toDataURL('image/jpeg',.97).split(',')[1]);const image=Uint8Array.from(b,c=>c.charCodeAt(0));const enc=new TextEncoder();const chunks=[];let len=0;const add=x=>{const a=typeof x==='string'?enc.encode(x):x;chunks.push(a);len+=a.length;};const offsets=[0];const obj=(n,content)=>{offsets[n]=len;add(n+' 0 obj\n'+content+'\nendobj\n');};
- add('%PDF-1.4\n');const a4=canvas.dataset.paper==='a4',w=595.28,h=a4?841.89:w*canvas.height/canvas.width,margin=a4?12:0,scale=Math.min((w-2*margin)/canvas.width,(h-2*margin)/canvas.height),iw=a4?canvas.width*scale:w,ih=a4?canvas.height*scale:h,ix=(w-iw)/2,iy=(h-ih)/2;
+ add('%PDF-1.4\n');const a4=canvas.dataset.paper==='a4',w=595.28,h=a4?841.89:w*canvas.height/canvas.width,iw=w,ih=h,ix=0,iy=0;
  obj(1,'<< /Type /Catalog /Pages 2 0 R >>');obj(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>');obj(3,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+w+' '+h+'] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>');
  offsets[4]=len;add('4 0 obj\n<< /Type /XObject /Subtype /Image /Width '+canvas.width+' /Height '+canvas.height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+image.length+' >>\nstream\n');add(image);add('\nendstream\nendobj\n');
  const stream='q\n'+iw+' 0 0 '+ih+' '+ix+' '+iy+' cm\n/Im0 Do\nQ\n';obj(5,'<< /Length '+enc.encode(stream).length+' >>\nstream\n'+stream+'endstream');const start=len;add('xref\n0 6\n0000000000 65535 f \n');for(let i=1;i<=5;i++)add(String(offsets[i]).padStart(10,'0')+' 00000 n \n');add('trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+start+'\n%%EOF\n');return new File(chunks,name+'.pdf',{type:'application/pdf'});
