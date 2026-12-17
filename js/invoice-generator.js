@@ -42,7 +42,7 @@ async function renderInvoice(d,link){
  const ids=['number','issue','customer','phone','start','time','pickup','destination','vehicle',...extra[d.type].map(x=>x[0]).filter(x=>!['start','time'].includes(x)),'payment','paymentDate','notes'];
  const printable={...d};if(trip){const kids=Number(d.children)||0,adults=Number(d.passengers)-kids;if(kids>0){const ar=kids===1?'طفل':kids===2?'طفلين':kids+' أطفال';const en=kids===1?'1 child':kids+' children';printable.passengers='\u2066'+adults+' + '+ar+'\u2069 | \u2066'+adults+' + '+en+'\u2069';}printable.customer=fmt(d.customer).replace(/^عميل\s*[—–-]\s*(?=\+?\d)/,'');if(fmt(d.route))printable.vehicle=tripVehicle(d);}
  const labelRows=ids.filter(id=>(!trip||!['children','route'].includes(id))&&fmt(printable[id])&&!(id==='customer'&&fmt(d.customer).replace(/\D/g,'')===fmt(d.phone).replace(/\D/g,'')&&/^عميل\s*[—-]/.test(d.customer))).map(id=>[id,...labels[id],['issue','start','end','paymentDate'].includes(id)?displayDate(d[id]):id==='time'?displayTime(d[id]):printable[id]]);
- const rowTop=trip?175:300,bodySize=trip?24:25,bodyWidth=trip?575:455,lineStep=trip?27:34;const rowInfo=labelRows.map(([id,label,en,value])=>({id,label,en,value:lines(String(value),bodyWidth,bodySize,true)}));const rowHeight=r=>trip?Math.max(37,r.value.length*lineStep+10):Math.max(58,r.value.length*34+22);const sum=rowInfo.reduce((s,r)=>s+rowHeight(r),0);const height=rowTop+sum+(trip?535:860);if(trip)canvas.dataset.paper='a4';canvas.width=2000;canvas.height=height*2;c=canvas.getContext('2d');c.scale(2,2);c.fillStyle=bg;c.fillRect(0,0,1000,height);c.strokeStyle=accent;c.lineWidth=4;c.strokeRect(22,22,956,height-44);
+ const rowTop=trip?175:300,bodySize=trip?24:25,bodyWidth=trip?575:455,lineStep=trip?27:34;const rowInfo=labelRows.map(([id,label,en,value])=>({id,label,en,value:lines(String(value),bodyWidth,bodySize,true)}));const rowHeight=r=>trip?Math.max(37,r.value.length*lineStep+10):Math.max(58,r.value.length*34+22);const sum=rowInfo.reduce((s,r)=>s+rowHeight(r),0);const height=rowTop+sum+(trip?568:860);if(trip)canvas.dataset.paper='a4';canvas.width=2000;canvas.height=height*2;c=canvas.getContext('2d');c.scale(2,2);c.fillStyle=bg;c.fillRect(0,0,1000,height);c.strokeStyle=accent;c.lineWidth=4;c.strokeRect(22,22,956,height-44);
  if(d.type==='rental'){c.setLineDash([10,10]);c.strokeRect(35,35,930,height-70);c.setLineDash([]);}
  c.fillStyle=accent;c.fillRect(36,36,928,trip?94:150);
  const logo=new Image();logo.crossOrigin='anonymous';logo.src='/assets/green-top-logo.webp';await new Promise((res,rej)=>{if(logo.complete&&logo.naturalWidth)return res();logo.onload=res;logo.onerror=()=>rej(Error('تعذّر تحميل شعار الشركة.'));});
@@ -99,7 +99,7 @@ async function renderInvoice(d,link){
   c.beginPath();c.moveTo(-22,45);c.bezierCurveTo(-2,36,10,48,23,44);c.bezierCurveTo(9,51,-3,43,-22,45);c.fill();
   c.restore();
  }else{text(statuses[d.status],trip?704:850,y+(trip?43:67),19,trip?'#fff':accent,'center',true);text(d.status==='partial'?'PARTIALLY PAID':'UNPAID',trip?704:850,y+(trip?66:94),14,trip?'#fff':accent,'center',true);}
- y+=trip?120:165;renderQr(c,link,54,y,4);c.save();c.direction='rtl';font(20,true);c.fillStyle='#000000';c.textAlign='center';c.fillText('تحقق من الفاتورة',136,y+190,182);c.restore();text('Verify Invoice',136,y+211,16,'#000000','center',true);text('الحجز: 41151818  |  خدمة العملاء: 67794281',938,y+(trip?25:44),24,textInk,'right',true);text('البريد الإلكتروني: info@greentaxikw.com',938,y+(trip?51:88),22,textInk,'right',true);text('الموقع الرسمي: www.greentaxikw.com',938,y+(trip?77:132),22,textInk,'right',true);text(company,938,y+(trip?103:176),22,textInk,'right',true);
+ y+=trip?120:165;renderQr(c,link,54,y,4);c.save();c.direction='rtl';font(20,true);c.fillStyle='#000000';c.textAlign='center';c.fillText('تحقق من الفاتورة',136,y+190,182);c.restore();text('Verify Invoice',136,y+211,16,'#000000','center',true);text('الحجز: 41151818  |  خدمة العملاء: 67794281',938,y+(trip?19:44),24,textInk,'right',true);text('البريد الإلكتروني: info@greentaxikw.com',938,y+(trip?43:88),22,textInk,'right',true);text('الموقع الرسمي: www.greentaxikw.com',938,y+(trip?67:132),22,textInk,'right',true);text(company,938,y+(trip?91:176),22,textInk,'right',true);
  if(!trip)text('ترخيص رقم : 2024/24966  |  سجل تجاري : 509275',938,y+212,22,textInk,'right',true);
  // Deterministic company ink impression: independent of other invoice rendering.
  const stamp=document.createElement('canvas');stamp.width=640;stamp.height=192;const s=stamp.getContext('2d',{willReadFrequently:true});
@@ -147,13 +147,13 @@ async function renderInvoice(d,link){
  }
  s.globalAlpha=1;
  // Vary position in a reserved blank region; never cover QR, payment, or legal text.
- c.save();if(trip){c.translate(645+dx*.66,y+200+dy*.5);c.rotate(angle);c.globalAlpha=opacity;c.drawImage(stamp,-160,-48,320,96);}else{c.translate(500+dx,stampY+dy);c.rotate(angle);c.globalAlpha=opacity;c.drawImage(stamp,-270,-81,540,162);}c.restore();
+ c.save();if(trip){c.translate(645+dx*.66,y+200+dy*.5);c.rotate(angle);c.globalAlpha=opacity;c.drawImage(stamp,-150,-45,300,90);}else{c.translate(500+dx,stampY+dy);c.rotate(angle);c.globalAlpha=opacity;c.drawImage(stamp,-270,-81,540,162);}c.restore();
  if(trip){
-  c.strokeStyle=accent;c.lineWidth=1.6;c.beginPath();c.moveTo(185,y+304);c.lineTo(335,y+304);c.moveTo(665,y+304);c.lineTo(815,y+304);c.stroke();
-  text('GreenTop_Rotana',500,y+314,35,textInk,'center',true);
-  text('ترخيص رقم : 2024/24966  |  سجل تجاري : 509275',500,y+340,23,textInk,'center',true);
-  c.fillStyle='#e4e9ce';c.beginPath();c.roundRect(48,y+350,904,36,9);c.fill();
-  c.save();c.direction='rtl';font(20,true);c.fillStyle=textInk;c.textAlign='center';c.fillText('يرجى تقييم الرحلة بعد انتهائها من خلال رابط التقييم الموجود في بوابة الفواتير.',500,y+376,865);c.restore();
+  c.strokeStyle=accent;c.lineWidth=1.6;c.beginPath();c.moveTo(185,y+329);c.lineTo(335,y+329);c.moveTo(665,y+329);c.lineTo(815,y+329);c.stroke();
+  text('GreenTop_Rotana',500,y+339,35,textInk,'center',true);
+  text('ترخيص رقم : 2024/24966  |  سجل تجاري : 509275',500,y+365,23,textInk,'center',true);
+  c.fillStyle='#e4e9ce';c.beginPath();c.roundRect(48,y+375,904,36,9);c.fill();
+  c.save();c.direction='rtl';font(20,true);c.fillStyle=textInk;c.textAlign='center';c.fillText('يرجى تقييم الرحلة بعد انتهائها من خلال رابط التقييم الموجود في بوابة الفواتير.',500,y+401,865);c.restore();
  }
  return canvas;
 }
