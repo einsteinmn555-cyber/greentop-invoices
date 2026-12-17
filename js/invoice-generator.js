@@ -46,10 +46,16 @@ async function renderInvoice(d,link){
  c.drawImage(logo,802,43,132,132);text('GreenTop_Rotana',760,91,43,'#fff','right',true);text(company,760,133,24,'#fff');text('E.invoice',500,258,59,'#88602b','center',true);
  if(d.type==='subscription'){c.save();c.globalAlpha=.045;c.drawImage(logo,210,300+sum/2-245,580,580);c.restore();}
  let y=300;for(const [i,row] of rowInfo.entries()){const h=rowHeight(row);if(d.type!=='subscription'){c.fillStyle=i%2?'#fffdf7':'#fdfaf0';c.fillRect(48,y,904,h-4);}c.strokeStyle='#c9c4aa';c.lineWidth=1;c.beginPath();c.moveTo(48,y+h-2);c.lineTo(952,y+h-2);c.stroke();text(row.label,926,y+35,23,accent,'right',true);text(row.en,72,y+35,20,accent,'left',true);row.value.forEach((v,j)=>{font(25,true);c.fillStyle='#17251a';c.textAlign='center';c.direction=/[\u0600-\u06ff]/.test(v)?'rtl':'ltr';c.fillText(v,500,y+34+j*34,455);});y+=h;}
- const stampY=y+150; y+=300;c.fillStyle=accent;c.fillRect(48,y,690,146);text(d.type==='trip'?'سعر الرحلة':'المبلغ الإجمالي',710,y+38,25,'#fff');text(d.type==='trip'?'Trip Price':'Total Amount',75,y+38,22,'#fff','left',true);text(money(d.amount),393,y+89,46,'#fff','center',true);if(d.status==='partial'){text('Remaining / المتبقي: '+money(d.amount-d.paid),393,y+126,21,'#fff','center',true);}else if(d.status==='unpaid'){text('Unpaid / غير مدفوعة',393,y+126,21,'#fff','center',true);}
+ const stampY=y+150; y+=300;
+ // Integrated payment panel, with a soft transition into the bronze seal.
+ c.fillStyle=accent;c.fillRect(48,y,650,146);
+ if(d.status==='paid'){
+  const transition=c.createLinearGradient(680,y,812,y);transition.addColorStop(0,accent);transition.addColorStop(.38,accent);transition.addColorStop(.78,bg);transition.addColorStop(1,bg);
+  c.fillStyle=transition;c.beginPath();c.moveTo(680,y);c.lineTo(750,y);c.bezierCurveTo(786,y,812,y+24,812,y+73);c.bezierCurveTo(812,y+122,786,y+146,750,y+146);c.lineTo(680,y+146);c.closePath();c.fill();
+ }else{c.fillStyle=accent;c.fillRect(680,y,58,146);}text(d.type==='trip'?'سعر الرحلة':'المبلغ الإجمالي',710,y+38,25,'#fff');text(d.type==='trip'?'Trip Price':'Total Amount',75,y+38,22,'#fff','left',true);text(money(d.amount),393,y+89,46,'#fff','center',true);if(d.status==='partial'){text('Remaining / المتبقي: '+money(d.amount-d.paid),393,y+126,21,'#fff','center',true);}else if(d.status==='unpaid'){text('Unpaid / غير مدفوعة',393,y+126,21,'#fff','center',true);}
  if(d.status==='paid'){
   // Fixed clean bronze payment seal. No date, stars, or duplicated wording.
-  c.save();c.translate(850,y+73);
+  c.save();c.translate(818,y+73);
   const bronze=c.createLinearGradient(-55,-72,55,72);bronze.addColorStop(0,'#88500e');bronze.addColorStop(.27,'#b77a24');bronze.addColorStop(.53,'#71400c');bronze.addColorStop(.78,'#a86c1d');bronze.addColorStop(1,'#78430b');
   c.fillStyle=bronze;c.beginPath();
   for(let i=0;i<=512;i++){const a=i/512*Math.PI*2,r=70+2.5*Math.cos(30*a);const px=Math.cos(a)*r,py=Math.sin(a)*r;i?c.lineTo(px,py):c.moveTo(px,py);}c.closePath();
