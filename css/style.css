@@ -478,11 +478,11 @@ button {
 
 .portal-footer {
   display: flex;
-  min-height: 48px;
+  min-height: 36px;
   align-items: center;
   justify-content: center;
   gap: 7px;
-  padding: 12px 20px;
+  padding: 8px 20px 2px;
   border-top: 1px solid var(--line);
   color: #87988d;
   background: rgba(0, 0, 0, 0.18);
@@ -579,7 +579,7 @@ button {
 
 /* Legal identity: subdued warm neutral, legible without competing with the brand. */
 .brand-copy .brand-company {font-size:clamp(.79rem,3.35vw,.94rem);font-weight:600;color:#c0b99e;line-height:1.6;}
-.portal-registration {display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:5px 18px;padding:8px 12px 13px;background:rgba(0,0,0,.18);color:#87988d;font-size:.75rem;font-weight:600;line-height:1.6;text-align:center;}
+.portal-registration {display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:5px 18px;padding:2px 12px 13px;background:rgba(0,0,0,.18);color:#87988d;font-size:.75rem;font-weight:600;line-height:1.6;text-align:center;}
 .portal-registration span {white-space:nowrap;}
 .portal-registration bdi {font-variant-numeric:tabular-nums;}
 
