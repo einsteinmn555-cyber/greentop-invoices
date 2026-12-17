@@ -63,27 +63,34 @@ async function renderInvoice(d,link){
   c.restore();
  }else{text(statuses[d.status],850,y+67,19,accent,'center',true);text(d.status==='partial'?'PARTIALLY PAID':'UNPAID',850,y+94,14,accent,'center',true);}
  y+=165;renderQr(c,link,54,y,4);text('امسح الرمز لعرض الفاتورة',938,y+32,23,accent,'right',true);text('الحجز: 41151818  |  خدمة العملاء: 67794281',938,y+75,24,accent,'right',true);text('www.greentaxikw.com',938,y+113,22,accent);text(company,938,y+151,22,accent);
- // Fixed blue company stamp, independent of client/date, with deliberately asymmetric ink transfer.
- const stamp=document.createElement('canvas');stamp.width=620;stamp.height=172;const s=stamp.getContext('2d');
- const ink=s.createLinearGradient(0,172,620,0);ink.addColorStop(0,'#153b86');ink.addColorStop(.27,'#204a9a');ink.addColorStop(.57,'#2855a0');ink.addColorStop(1,'#17458f');
- s.strokeStyle=ink;s.fillStyle=ink;s.lineJoin='round';s.lineWidth=4.8;s.beginPath();s.roundRect(11,10,598,151,7);s.stroke();s.lineWidth=2;s.beginPath();s.roundRect(19,18,582,135,5);s.stroke();
- s.textAlign='center';s.direction='ltr';s.font='bold 44px Arial, sans-serif';s.fillText('GreenTop_Rotana',310,64);s.direction='rtl';s.font='bold 21px Arial, sans-serif';s.fillText(company,310,99);
- s.lineWidth=2.7;s.beginPath();s.moveTo(36,110);s.lineTo(584,110);s.stroke();s.direction='ltr';s.font='bold 32px Arial, sans-serif';s.fillText('41151818  •  67794281',310,141);
- // Uneven dry spots, more concentrated at the upper-right and lower-left.
- let seed=41729;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
- s.globalCompositeOperation='destination-out';
- for(let i=0;i<1600;i++){const x=rnd()*620,yy=rnd()*172;const a=(x-515)**2/135**2+(yy-15)**2/24**2,b=(x-65)**2/78**2+(yy-150)**2/28**2;const dense=a<1||b<1;const rad=(dense?1.1:.45)+rnd()*(dense?2.5:1.15);s.globalAlpha=dense?.52+rnd()*.45:.14+rnd()*.49;s.beginPath();s.ellipse(x,yy,rad,rad*(.4+rnd()*.65),rnd()*Math.PI,0,Math.PI*2);s.fill();}
- for(let i=0;i<28;i++){const x=476+rnd()*126,yy=7+rnd()*22;s.globalAlpha=.5+rnd()*.45;s.fillRect(x,yy,2+rnd()*7,.9+rnd()*2.1);}
- // A few larger dry patches and partial transfer streaks, not repeated on opposite edges.
- for(let i=0;i<95;i++){const x=15+rnd()*120,yy=143+rnd()*24;s.globalAlpha=.62+rnd()*.37;s.beginPath();s.ellipse(x,yy,1.3+rnd()*4.6,.65+rnd()*2.2,rnd()*2,0,Math.PI*2);s.fill();}
- for(let i=0;i<58;i++){const x=475+rnd()*130,yy=6+rnd()*17;s.globalAlpha=.55+rnd()*.44;s.beginPath();s.ellipse(x,yy,1.6+rnd()*5,.6+rnd()*1.8,rnd()*1.3,0,Math.PI*2);s.fill();}
- for(let i=0;i<120;i++){const x=60+rnd()*500,yy=32+rnd()*112;s.globalAlpha=.43+rnd()*.42;s.beginPath();s.ellipse(x,yy,.65+rnd()*1.5,.4+rnd(),rnd()*3,0,Math.PI*2);s.fill();}
- s.globalCompositeOperation='source-over';s.fillStyle='#19458d';s.globalAlpha=.30;
- for(let i=0;i<130;i++){const x=4+rnd()*70,yy=144+rnd()*25;s.globalAlpha=.18+rnd()*.5;s.beginPath();s.ellipse(x,yy,.5+rnd()*2.4,.35+rnd()*1.6,rnd()*3,0,Math.PI*2);s.fill();}
- s.globalAlpha=.42;s.beginPath();s.moveTo(9,151);s.bezierCurveTo(16,157,25,158,46,162);s.lineTo(30,163);s.lineTo(14,158);s.closePath();s.fill();s.globalAlpha=.30;
- for(let i=0;i<100;i++){const x=8+rnd()*85,yy=151+rnd()*18;s.beginPath();s.ellipse(x,yy,.3+rnd()*1.7,.3+rnd()*.8,rnd()*3,0,6.283);s.fill();}
- s.globalAlpha=.16;s.fillRect(17,159,31,2.8);s.fillRect(29,162,15,1.2);
- c.save();c.translate(366,y+278);c.rotate(-.175);c.globalAlpha=.94;c.drawImage(stamp,-295,-82,590,164);c.restore();
+ // Deterministic company ink impression: independent of other invoice rendering.
+ const stamp=document.createElement('canvas');stamp.width=640;stamp.height=192;const s=stamp.getContext('2d',{willReadFrequently:true});
+ let seed=2166136261;for(const ch of String(d.number)){seed=Math.imul(seed^ch.charCodeAt(0),16777619)>>>0;}
+ const rnd=()=>{seed=(seed+0x6D2B79F5)>>>0;let t=seed;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;};
+ const angle=(rnd()*2-1)*.19,dx=(rnd()*2-1)*24,dy=(rnd()*2-1)*13,opacity=.89+rnd()*.09;
+ const ink=s.createLinearGradient(rnd()*640,0,rnd()*640,192);
+ ink.addColorStop(0,'#242450');ink.addColorStop(.43,'#25265e');ink.addColorStop(1,'#303064');
+ s.strokeStyle=ink;s.fillStyle=ink;s.lineJoin='round';s.lineCap='round';
+ // Slight irregularities in the rubber rim instead of a geometric distressed pattern.
+ function rim(x0,y0,x1,y1,w){s.lineWidth=w;s.beginPath();s.moveTo(x0,y0);for(let x=x0+9;x<x1;x+=9)s.lineTo(x,y0+(rnd()-.5)*1.6);s.lineTo(x1,y0);for(let yy=y0+8;yy<y1;yy+=8)s.lineTo(x1+(rnd()-.5)*1.7,yy);s.lineTo(x1,y1);for(let x=x1-9;x>x0;x-=9)s.lineTo(x,y1+(rnd()-.5)*1.6);s.lineTo(x0,y1);for(let yy=y1-8;yy>y0;yy-=8)s.lineTo(x0+(rnd()-.5)*1.6,yy);s.closePath();s.stroke();}
+ rim(18,18,622,174,4.7);rim(26,26,614,166,1.9);
+ s.textAlign='center';s.direction='ltr';s.font='bold 44px Arial, sans-serif';s.fillText('GreenTop_Rotana',320,71);s.direction='rtl';s.font='bold 21px Arial, sans-serif';s.fillText(company,320,106);
+ s.lineWidth=2.6;s.beginPath();s.moveTo(44,117);s.lineTo(596,117+(rnd()-.5)*1.4);s.stroke();s.direction='ltr';s.font='bold 32px Arial, sans-serif';s.fillText('41151818  •  67794281',320,150);
+ // Randomly located pressure zones and small dry clusters affect both letters and borders.
+ const patches=Array.from({length:7},()=>({x:rnd()*640,y:rnd()*192,rx:28+rnd()*110,ry:9+rnd()*42,a:.10+rnd()*.38}));
+ const dry=Array.from({length:5},()=>({x:18+rnd()*604,y:rnd()<.55?(rnd()<.5?18+rnd()*13:167+rnd()*9):45+rnd()*106,rx:8+rnd()*36,ry:2+rnd()*9,a:.12+rnd()*.40}));
+ const im=s.getImageData(0,0,640,192),p=im.data;
+ for(let yy=0;yy<192;yy++)for(let x=0;x<640;x++){const k=(yy*640+x)*4;if(!p[k+3])continue;let pressure=1;for(const a of patches){const z=((x-a.x)/a.rx)**2+((yy-a.y)/a.ry)**2;if(z<1)pressure-=a.a*(1-z)**2;}for(const a of dry){const z=((x-a.x)/a.rx)**2+((yy-a.y)/a.ry)**2;if(z<1)pressure-=a.a*(1-z);}
+ const grain=rnd(),drop=rnd();let factor=Math.max(.46,pressure)*(.83+.17*grain);if(drop<.035+Math.max(0,1-pressure)*.16)factor*=.13+rnd()*.48;
+ p[k+3]=Math.round(p[k+3]*factor);p[k]=Math.max(0,p[k]+Math.round((grain-.5)*8));p[k+1]=Math.max(0,p[k+1]+Math.round((grain-.5)*7));}
+ s.putImageData(im,0,0);
+ // Localized broken ink traces close to a randomly chosen edge; not symmetric or repeated.
+ s.globalCompositeOperation='destination-out';for(let k=0;k<3;k++){const a=dry[k];for(let n=0;n<18+rnd()*22;n++){const x=a.x+(rnd()-.5)*a.rx*2,yy=a.y+(rnd()-.5)*a.ry*2;s.globalAlpha=.22+rnd()*.54;s.beginPath();s.ellipse(x,yy,.45+rnd()*2.3,.3+rnd()*1.15,rnd()*Math.PI,0,Math.PI*2);s.fill();}}
+ s.globalCompositeOperation='source-over';s.fillStyle='#25265b';
+ const side=rnd()<.5?0:1,spot=65+rnd()*510,edge=side?174:18,dir=side?1:-1;
+ for(let n=0;n<38+rnd()*40;n++){const x=spot+(rnd()+rnd()-1)*45,yy=edge+dir*(rnd()**2)*8;s.globalAlpha=.10+rnd()*.28;s.beginPath();s.ellipse(x,yy,.25+rnd()*1.15,.18+rnd()*.55,rnd()*Math.PI,0,Math.PI*2);s.fill();}
+ s.globalAlpha=.19;s.beginPath();s.moveTo(spot-12,edge+dir*2);s.quadraticCurveTo(spot+1,edge+dir*5,spot+18,edge+dir*2.8);s.quadraticCurveTo(spot+3,edge+dir*3,spot-12,edge+dir*2);s.fill();
+ c.save();c.translate(366+dx,y+288+dy);c.rotate(angle);c.globalAlpha=opacity;c.drawImage(stamp,-306,-92,612,184);c.restore();
  return canvas;
 }
 function pdfFromCanvas(canvas,name){
