@@ -39,7 +39,7 @@ async function renderInvoice(d,link){
  const labels={number:['رقم الفاتورة','Invoice No.'],issue:['تاريخ الإصدار','Issue Date'],customer:['العميل','Customer'],phone:['رقم الهاتف','Phone'],pickup:['الانطلاق','Pickup'],destination:['الوجهة','Destination'],vehicle:['السيارة','Vehicle'],start:d.type==='trip'?['تاريخ الرحلة','Trip Date']:['تاريخ البداية','Start Date'],end:['تاريخ النهاية','End Date'],days:['أيام التوصيل','Service Days'],schedule:['مواعيد التوصيل','Schedule'],time:['وقت الانطلاق','Pickup Time'],passengers:['الركاب','Passengers'],bags:['الحقائب','Luggage'],route:['نوع الرحلة','Trip Details'],duration:['مدة التأجير','Duration'],coverage:['تفاصيل الباقة','Package Details'],payment:['طريقة الدفع','Payment Method'],paymentDate:['تاريخ السداد','Payment Date'],notes:['ملاحظات','Notes']};
  const ids=['number','issue','customer','phone','start','time','pickup','destination','vehicle',...extra[d.type].map(x=>x[0]).filter(x=>!['start','time'].includes(x)),'payment','paymentDate','notes'];
  const labelRows=ids.filter(id=>fmt(d[id])&&!(id==='customer'&&fmt(d.customer).replace(/\D/g,'')===fmt(d.phone).replace(/\D/g,'')&&/^عميل\s*[—-]/.test(d.customer))).map(id=>[...labels[id],['issue','start','end','paymentDate'].includes(id)?displayDate(d[id]):id==='time'?displayTime(d[id]):d[id]]);
- const rowInfo=labelRows.map(([label,en,value])=>({label,en,value:lines(value,455,25,true)}));const rowHeight=r=>Math.max(58,r.value.length*34+22);const sum=rowInfo.reduce((s,r)=>s+rowHeight(r),0);const height=300+sum+650;canvas.height=height;c=canvas.getContext('2d');c.fillStyle=bg;c.fillRect(0,0,1000,height);c.strokeStyle=accent;c.lineWidth=4;c.strokeRect(22,22,956,height-44);
+ const rowInfo=labelRows.map(([label,en,value])=>({label,en,value:lines(value,455,25,true)}));const rowHeight=r=>Math.max(58,r.value.length*34+22);const sum=rowInfo.reduce((s,r)=>s+rowHeight(r),0);const height=300+sum+702;canvas.height=height;c=canvas.getContext('2d');c.fillStyle=bg;c.fillRect(0,0,1000,height);c.strokeStyle=accent;c.lineWidth=4;c.strokeRect(22,22,956,height-44);
  if(d.type==='rental'){c.setLineDash([10,10]);c.strokeRect(35,35,930,height-70);c.setLineDash([]);}
  c.fillStyle=accent;c.fillRect(36,36,928,150);
  const logo=new Image();logo.crossOrigin='anonymous';logo.src='/assets/green-top-logo.webp';await new Promise((res,rej)=>{if(logo.complete&&logo.naturalWidth)return res();logo.onload=res;logo.onerror=()=>rej(Error('تعذّر تحميل شعار الشركة.'));});
@@ -91,6 +91,12 @@ async function renderInvoice(d,link){
  for(let n=0;n<38+rnd()*40;n++){const x=spot+(rnd()+rnd()-1)*45,yy=edge+dir*(rnd()**2)*8;s.globalAlpha=.10+rnd()*.28;s.beginPath();s.ellipse(x,yy,.25+rnd()*1.15,.18+rnd()*.55,rnd()*Math.PI,0,Math.PI*2);s.fill();}
  s.globalAlpha=.19;s.beginPath();s.moveTo(spot-12,edge+dir*2);s.quadraticCurveTo(spot+1,edge+dir*5,spot+18,edge+dir*2.8);s.quadraticCurveTo(spot+3,edge+dir*3,spot-12,edge+dir*2);s.fill();
  c.save();c.translate(366+dx,y+288+dy);c.rotate(angle);c.globalAlpha=opacity;c.drawImage(stamp,-306,-92,612,184);c.restore();
+ // Fixed company registration footer, separated from the variable ink impression.
+ c.strokeStyle='#a69c76';c.lineWidth=1;c.beginPath();c.moveTo(55,height-88);c.lineTo(945,height-88);c.stroke();
+ text('ترخيص رقم :',935,height-53,23,'#67502b','right',true);
+ text('2024/24966',790,height-53,23,'#67502b','right',true);
+ text('سجل تجاري :',465,height-53,23,'#67502b','right',true);
+ text('509275',310,height-53,23,'#67502b','right',true);
  return canvas;
 }
 function pdfFromCanvas(canvas,name){
