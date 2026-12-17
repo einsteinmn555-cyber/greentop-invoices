@@ -120,7 +120,7 @@ async function renderInvoice(d,link){
  }
  s.globalAlpha=1;
  // Vary position in a reserved blank region; never cover QR, payment, or legal text.
- c.save();if(trip){c.translate(327+dx*.77,y+302+dy);c.rotate(angle);c.globalAlpha=opacity;c.drawImage(stamp,-218,-66,436,132);}else{c.translate(500+dx,stampY+dy);c.rotate(angle);c.globalAlpha=opacity;c.drawImage(stamp,-306,-92,612,184);}c.restore();
+ c.save();if(trip){c.translate(327+dx*.77,y+310+dy*.9);c.rotate(angle);c.globalAlpha=opacity;c.drawImage(stamp,-218,-66,436,132);}else{c.translate(500+dx,stampY+dy);c.rotate(angle);c.globalAlpha=opacity;c.drawImage(stamp,-306,-92,612,184);}c.restore();
  if(trip){
   c.strokeStyle=accent;c.lineWidth=1.6;c.beginPath();c.moveTo(185,y+451);c.lineTo(335,y+451);c.moveTo(665,y+451);c.lineTo(815,y+451);c.stroke();
   text('GreenTop_Rotana',500,y+462,35,accent,'center',true);
