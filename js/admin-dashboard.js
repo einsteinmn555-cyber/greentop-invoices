@@ -309,7 +309,7 @@
             <section class="page-intro">
               <div>
                 <h2>الفواتير</h2>
-                <p>ارفع الفاتورة وانسخ رابط العميل الخاص بها.</p>
+                <p>أنشئ فاتورة من قالب أو ارفع ملفًا وانسخ رابط العميل.</p>
               </div>
               <div class="stats" aria-label="ملخص الفواتير">
                 <div class="stat-chip">
@@ -323,6 +323,7 @@
               </div>
             </section>
 
+            <section class="panel" id="invoice-generator" aria-label="إصدار فاتورة إلكترونية"></section>
             <div class="dashboard-grid">
               <section class="panel" aria-labelledby="upload-title">
                 <div class="panel-heading">
@@ -392,6 +393,7 @@
       if (adminEmail) adminEmail.textContent = this.user?.email || '';
 
       this.bindDashboardEvents();
+      window.GreenTopInvoiceGenerator?.mount(this);
     }
 
     bindDashboardEvents() {

@@ -1,0 +1,11 @@
+
+/* Invoice generator */
+#invoice-generator { margin-bottom:20px; }
+.generator-body { padding:18px; }
+.generator-body select { width:100%; min-height:46px; border:1px solid var(--line); border-radius:10px; padding:9px; font:inherit; color:var(--text); background:#fff; }
+#gen-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 14px; }
+#gen-form > button, #gen-preview > button { width:100%; margin-top:9px; }
+#gen-message { color:var(--green-dark); font-size:.86rem; line-height:1.6; overflow-wrap:anywhere; }
+#gen-preview[hidden],#gen-form[hidden] { display:none!important; }
+#gen-canvas canvas { display:block; width:min(100%,680px); height:auto; margin:0 auto; border:1px solid var(--line); }
+@media(max-width:650px){#gen-fields{grid-template-columns:1fr}.generator-body{padding:14px}}
