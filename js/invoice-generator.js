@@ -69,7 +69,13 @@ async function renderInvoice(d,link){
  s.globalCompositeOperation='destination-out';
  for(let i=0;i<1600;i++){const x=rnd()*620,yy=rnd()*172;const a=(x-515)**2/135**2+(yy-15)**2/24**2,b=(x-65)**2/78**2+(yy-150)**2/28**2;const dense=a<1||b<1;const rad=(dense?1.1:.45)+rnd()*(dense?2.5:1.15);s.globalAlpha=dense?.52+rnd()*.45:.14+rnd()*.49;s.beginPath();s.ellipse(x,yy,rad,rad*(.4+rnd()*.65),rnd()*Math.PI,0,Math.PI*2);s.fill();}
  for(let i=0;i<28;i++){const x=476+rnd()*126,yy=7+rnd()*22;s.globalAlpha=.5+rnd()*.45;s.fillRect(x,yy,2+rnd()*7,.9+rnd()*2.1);}
+ // A few larger dry patches and partial transfer streaks, not repeated on opposite edges.
+ for(let i=0;i<95;i++){const x=15+rnd()*120,yy=143+rnd()*24;s.globalAlpha=.62+rnd()*.37;s.beginPath();s.ellipse(x,yy,1.3+rnd()*4.6,.65+rnd()*2.2,rnd()*2,0,Math.PI*2);s.fill();}
+ for(let i=0;i<58;i++){const x=475+rnd()*130,yy=6+rnd()*17;s.globalAlpha=.55+rnd()*.44;s.beginPath();s.ellipse(x,yy,1.6+rnd()*5,.6+rnd()*1.8,rnd()*1.3,0,Math.PI*2);s.fill();}
+ for(let i=0;i<120;i++){const x=60+rnd()*500,yy=32+rnd()*112;s.globalAlpha=.43+rnd()*.42;s.beginPath();s.ellipse(x,yy,.65+rnd()*1.5,.4+rnd(),rnd()*3,0,Math.PI*2);s.fill();}
  s.globalCompositeOperation='source-over';s.fillStyle='#19458d';s.globalAlpha=.30;
+ for(let i=0;i<130;i++){const x=4+rnd()*70,yy=144+rnd()*25;s.globalAlpha=.18+rnd()*.5;s.beginPath();s.ellipse(x,yy,.5+rnd()*2.4,.35+rnd()*1.6,rnd()*3,0,Math.PI*2);s.fill();}
+ s.globalAlpha=.42;s.beginPath();s.moveTo(9,151);s.bezierCurveTo(16,157,25,158,46,162);s.lineTo(30,163);s.lineTo(14,158);s.closePath();s.fill();s.globalAlpha=.30;
  for(let i=0;i<100;i++){const x=8+rnd()*85,yy=151+rnd()*18;s.beginPath();s.ellipse(x,yy,.3+rnd()*1.7,.3+rnd()*.8,rnd()*3,0,6.283);s.fill();}
  s.globalAlpha=.16;s.fillRect(17,159,31,2.8);s.fillRect(29,162,15,1.2);
  c.save();c.translate(366,y+278);c.rotate(-.175);c.globalAlpha=.94;c.drawImage(stamp,-295,-82,590,164);c.restore();
