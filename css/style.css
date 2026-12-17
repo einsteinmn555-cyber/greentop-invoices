@@ -523,8 +523,7 @@ button {
   }
 
   .brand-header {
-    min-height: 126px;
-    padding: 17px 18px;
+    padding-inline: 18px;
   }
 
   .brand-logo {
@@ -533,7 +532,7 @@ button {
   }
 
   .status-area {
-    padding: 28px 18px 25px;
+    padding-inline: 18px;
   }
 
   .state-loading {
@@ -594,7 +593,7 @@ button {
 .policy-link:hover,.policy-link:focus-visible {border-color:#bdb59a;text-decoration:underline;}
 .review-link {margin-top:3px;}
 
-/* Compact initial customer portal on phones; keep text sizes and colors. */
+/* Approved permanent mobile portal dimensions — 2026-12-17. */
 @media (max-width: 600px) {
  .page-shell {padding-top:max(8px,env(safe-area-inset-top));padding-bottom:max(8px,env(safe-area-inset-bottom));}
  .brand-header {min-height:112px;padding-block:10px;}
