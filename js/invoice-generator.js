@@ -15,8 +15,8 @@ function newInvoiceNumber(){const a=new Uint32Array(1);do{crypto.getRandomValues
 function displayDate(s){return /^\d{4}-\d{2}-\d{2}$/.test(s||'')?s.split('-').reverse().join('/'):s;}
 function displayTime(s){const m=/^(\d{2}):(\d{2})$/.exec(s||'');return m?String(Number(m[1])%12||12).padStart(2,'0')+':'+m[2]+' '+(Number(m[1])<12?'AM':'PM'):s;}
 function tripVehicle(d){const parts=s=>String(s||'').split('\n').map(t=>t.trim()).filter(Boolean);const v=parts(d.vehicle),q=parts(d.route);const ar=x=>x.filter(t=>/[\u0600-\u06ff]/.test(t)).join(' – '),en=x=>x.filter(t=>!/[\u0600-\u06ff]/.test(t)).join(' – ');return [[ar(v),ar(q)].filter(Boolean).join(' – '),[en(v),en(q)].filter(Boolean).join(' – ')].filter(Boolean).join('\n');}
-const commonFor=type=>type==='trip'?common.map(f=>f[0]==='vehicle'?['vehicle','السيارة / الخدمة (عربي / إنجليزي)','textarea',false,240]:f):common;
-function validate(d){if(!types[d.type])throw Error('اختر نوع الفاتورة.');for(const [id,label,t,req,max] of [...commonFor(d.type),...extra[d.type],...end]){if(req&&!fmt(d[id]))throw Error('أكمل '+label);if(max&&fmt(d[id]).length>max)throw Error('البيان طويل: '+label);if(t==='number'&&fmt(d[id])&&(!Number.isFinite(Number(d[id]))||Number(d[id])<0))throw Error('قيمة غير صحيحة: '+label);}
+const commonFor=type=>type==='trip'?common.filter(f=>f[0]!=='customer').map(f=>f[0]==='vehicle'?['vehicle','السيارة / الخدمة (عربي / إنجليزي)','textarea',false,240]:f[0]==='issue'?['issue','تاريخ الحجز','date',true]:f[0]==='phone'?['phone','رقم العميل','tel',true,30]:f):common;
+function validate(d){if(d.type==='trip'&&!fmt(d.customer))d={...d,customer:fmt(d.phone).replace(/^\+965\s*/, '')};if(!types[d.type])throw Error('اختر نوع الفاتورة.');for(const [id,label,t,req,max] of [...commonFor(d.type),...extra[d.type],...end]){if(req&&!fmt(d[id]))throw Error('أكمل '+label);if(max&&fmt(d[id]).length>max)throw Error('البيان طويل: '+label);if(t==='number'&&fmt(d[id])&&(!Number.isFinite(Number(d[id]))||Number(d[id])<0))throw Error('قيمة غير صحيحة: '+label);}
 if(d.type==='trip'&&((fmt(d.children)&&(!Number.isInteger(Number(d.children))||Number(d.children)>Number(d.passengers)))||(fmt(d.passengers)&&!Number.isInteger(Number(d.passengers)))||(fmt(d.bags)&&!Number.isInteger(Number(d.bags)))))throw Error('أعداد الركاب والأطفال والحقائب غير صحيحة.');if(!statuses[d.status])throw Error('اختر حالة السداد.');if(d.status!=='unpaid'&&!fmt(d.paymentDate))throw Error('أدخل تاريخ السداد الفعلي.');if(d.type==='subscription'&&d.end<d.start)throw Error('تاريخ نهاية الاشتراك يسبق البداية.');const a=Number(d.amount),p=d.status==='paid'?a:d.status==='unpaid'?0:Number(d.paid);if(!Number.isFinite(a)||a<=0||a>999999||Math.abs(a*1000-Math.round(a*1000))>0.00001)throw Error('المبلغ الإجمالي غير صحيح.');if(d.status==='partial'&&(!fmt(d.paid)||!Number.isFinite(p)||p<=0||p>=a||Math.abs(p*1000-Math.round(p*1000))>0.00001))throw Error('أدخل مبلغًا مدفوعًا أقل من الإجمالي وأكبر من صفر.');return {...d,amount:a,paid:p};}
 // Local QR, version 4-L, byte mode, mask 0. No customer information sent to a QR service.
 function qrMatrix(value){
@@ -39,10 +39,11 @@ async function renderInvoice(d,link){
  function text(s,x,y,size,color,align='right',bold=false){font(size,bold);c.fillStyle=trip&&color==='#fff'?'#f1f3ee':color;c.textAlign=align;c.direction=align==='right'?'rtl':'ltr';if(trip&&color==='#fff'){c.save();c.strokeStyle='#f1f3ee';c.shadowColor='#55624c';c.shadowOffsetY=.35;c.shadowBlur=0;c.lineWidth=.85;c.lineJoin='round';c.strokeText(String(s),x,y);c.restore();}c.fillText(String(s),x,y);}
  function lines(s,max,size,bold=false){font(size,bold);let out=[];for(const paragraph of String(s).split('\n')){let line='';for(const word of paragraph.split(/\s+/)){const candidate=line?line+' '+word:word;if(c.measureText(candidate).width<=max){line=candidate;continue;}if(line)out.push(line);line='';let part='';for(const ch of word){if(c.measureText(part+ch).width>max){out.push(part);part=ch;}else part+=ch;}line=part;}if(line)out.push(line);}return out.length?out:['—'];}
  const labels={number:['رقم الفاتورة','Invoice No.'],issue:['تاريخ الإصدار','Issue Date'],customer:['العميل','Customer'],phone:['رقم الهاتف','Phone'],pickup:['الانطلاق','Pickup'],destination:['الوجهة','Destination'],vehicle:['السيارة','Vehicle'],start:d.type==='trip'?['تاريخ الرحلة','Trip Date']:['تاريخ البداية','Start Date'],end:['تاريخ النهاية','End Date'],days:['أيام التوصيل','Service Days'],schedule:['مواعيد التوصيل','Schedule'],time:['وقت الانطلاق','Pickup Time'],passengers:['الركاب','Passengers'],children:['منهم أطفال','Children included'],bags:['الحقائب','Luggage'],route:['نوع الرحلة','Trip Details'],duration:['مدة التأجير','Duration'],coverage:['تفاصيل الباقة','Package Details'],payment:['طريقة الدفع','Payment Method'],paymentDate:['تاريخ السداد','Payment Date'],notes:['ملاحظات','Notes']};
+ if(trip){labels.issue=['تاريخ الحجز','Booking Date'];labels.phone=['رقم العميل','Client No.'];labels.start=['التاريخ والوقت','Date & Time'];labels.pickup=['نقطة الانطلاق','Pickup Point'];}
  const ids=['number','issue','customer','phone','start','time','pickup','destination','vehicle',...extra[d.type].map(x=>x[0]).filter(x=>!['start','time'].includes(x)),'payment','paymentDate','notes'];
  const printable={...d};if(trip){const kids=Number(d.children)||0,adults=Number(d.passengers)-kids;if(kids>0){const ar=kids===1?'طفل':kids===2?'طفلين':kids+' أطفال';const en=kids===1?'1 child':kids+' children';printable.passengers='\u2066'+adults+' + '+ar+'\u2069 | \u2066'+adults+' + '+en+'\u2069';}printable.customer=fmt(d.customer).replace(/^عميل\s*[—–-]\s*(?=\+?\d)/,'');if(fmt(d.route))printable.vehicle=tripVehicle(d);}
- const labelRows=ids.filter(id=>(!trip||!['children','route'].includes(id))&&fmt(printable[id])&&!(id==='customer'&&fmt(d.customer).replace(/\D/g,'')===fmt(d.phone).replace(/\D/g,'')&&/^عميل\s*[—-]/.test(d.customer))).map(id=>[id,...labels[id],['issue','start','end','paymentDate'].includes(id)?displayDate(d[id]):id==='time'?displayTime(d[id]):printable[id]]);
- const rowTop=trip?175:300,bodySize=trip?24:25,bodyWidth=trip?575:455,lineStep=trip?27:34;const rowInfo=labelRows.map(([id,label,en,value])=>({id,label,en,value:lines(String(value),bodyWidth,bodySize,true)}));const baseRowHeight=r=>trip?Math.max(37,r.value.length*lineStep+10):Math.max(58,r.value.length*34+22);
+ const labelRows=ids.filter(id=>(!trip||!['customer','time','paymentDate','children','route'].includes(id))&&fmt(printable[id])&&!(id==='customer'&&fmt(d.customer).replace(/\D/g,'')===fmt(d.phone).replace(/\D/g,'')&&/^عميل\s*[—-]/.test(d.customer))).map(id=>[id,...labels[id],trip&&id==='start'?displayDate(d.start)+'  |  '+displayTime(d.time):['issue','start','end','paymentDate'].includes(id)?displayDate(d[id]):id==='time'?displayTime(d[id]):printable[id]]);
+ const rowTop=trip?175:300,bodySize=trip?29:25,bodyWidth=trip?550:455,lineStep=trip?34:34;const rowInfo=labelRows.map(([id,label,en,value])=>({id,label,en,value:lines(String(value),bodyWidth,bodySize,true)}));const baseRowHeight=r=>trip?Math.max(44,r.value.length*lineStep+12):Math.max(58,r.value.length*34+22);
  const a4Height=1414.5,baseSum=rowInfo.reduce((s,r)=>s+baseRowHeight(r),0),naturalHeight=rowTop+baseSum+(trip?568:860);
  // Fill the A4 sheet naturally: extra height is distributed through the rows, not blank outer bands.
  const rowExtra=trip?Math.max(0,a4Height-naturalHeight)/Math.max(1,rowInfo.length):0;
@@ -79,7 +80,7 @@ async function renderInvoice(d,link){
  else if(id==='phone'){c.lineWidth=3.6;c.beginPath();c.moveTo(-6,-7);c.quadraticCurveTo(-7,4,7,7);c.stroke();c.beginPath();c.moveTo(-6,-7);c.lineTo(-3,-3);c.moveTo(7,7);c.lineTo(3,4);c.stroke();}
  else {c.beginPath();c.roundRect(-7,-9,14,18,2);c.stroke();for(const k of [-4,0,4]){c.beginPath();c.moveTo(-4,k);c.lineTo(4,k);c.stroke();}}
  c.restore();}
- let y=rowTop;for(const [i,row] of rowInfo.entries()){const h=rowHeight(row);if(!trip&&d.type!=='subscription'){c.fillStyle=i%2?'#fffdf7':'#fdfaf0';c.fillRect(48,y,904,h-4);}c.strokeStyle='#c9c4aa';c.lineWidth=1;c.beginPath();c.moveTo(48,y+h-2);c.lineTo(952,y+h-2);c.stroke();const rowPad=trip?rowExtra/2:0;rowIcon(row.id,938,y+(trip?18:26)+rowPad);text(row.label,921,y+(trip?25:35)+rowPad,trip?20:22,textInk,'right',true);text(row.en,trip?55:72,y+(trip?25:35)+rowPad,trip?18:20,secondaryInk,'left',true);row.value.forEach((v,j)=>{font(bodySize,true);c.fillStyle=bodyInk;c.textAlign='center';c.direction=/[\u0600-\u06ff]/.test(v)?'rtl':'ltr';c.fillText(v,500,y+(trip?25:34)+rowPad+j*lineStep,bodyWidth);});y+=h;}
+ let y=rowTop;for(const [i,row] of rowInfo.entries()){const h=rowHeight(row);if(!trip&&d.type!=='subscription'){c.fillStyle=i%2?'#fffdf7':'#fdfaf0';c.fillRect(48,y,904,h-4);}c.strokeStyle='#c9c4aa';c.lineWidth=1;c.beginPath();c.moveTo(48,y+h-2);c.lineTo(952,y+h-2);c.stroke();const rowPad=trip?rowExtra/2:0;rowIcon(row.id,938,y+(trip?23:26)+rowPad);text(row.label,921,y+(trip?30:35)+rowPad,trip?23:22,textInk,'right',true);text(row.en,trip?55:72,y+(trip?30:35)+rowPad,trip?21:20,secondaryInk,'left',true);row.value.forEach((v,j)=>{font(bodySize,true);c.fillStyle=bodyInk;c.textAlign='center';c.direction=/[\u0600-\u06ff]/.test(v)?'rtl':'ltr';c.fillText(v,500,y+(trip?31:34)+rowPad+j*lineStep,bodyWidth);});y+=h;}
  const stampY=y+210; y+=trip?6:420;
  // Integrated payment panel, with a soft transition into the bronze seal.
  c.fillStyle=accent;if(trip){c.beginPath();c.roundRect(48,y,904,106,9);c.fill();}else{c.fillRect(48,y,650,146);}
@@ -117,9 +118,9 @@ async function renderInvoice(d,link){
  s.strokeStyle=ink;s.fillStyle=ink;s.lineJoin='round';s.lineCap='round';
  // Slight irregularities in the rubber rim instead of a geometric distressed pattern.
  function rim(x0,y0,x1,y1,w){s.lineWidth=w;s.beginPath();s.moveTo(x0,y0);for(let x=x0+9;x<x1;x+=9)s.lineTo(x,y0+(rnd()-.5)*1.6);s.lineTo(x1,y0);for(let yy=y0+8;yy<y1;yy+=8)s.lineTo(x1+(rnd()-.5)*1.7,yy);s.lineTo(x1,y1);for(let x=x1-9;x>x0;x-=9)s.lineTo(x,y1+(rnd()-.5)*1.6);s.lineTo(x0,y1);for(let yy=y1-8;yy>y0;yy-=8)s.lineTo(x0+(rnd()-.5)*1.6,yy);s.closePath();s.stroke();}
- rim(18,18,622,174,4.7);rim(26,26,614,166,1.9);
- s.textAlign='center';s.direction='ltr';s.font='bold 44px Arial, sans-serif';s.fillText('GreenTop_Rotana',320,71);s.direction='rtl';s.font='bold 21px Arial, sans-serif';s.fillText(company,320,106);
- s.lineWidth=2.6;s.beginPath();s.moveTo(44,117);s.lineTo(596,117+(rnd()-.5)*1.4);s.stroke();s.direction='ltr';s.font='bold 32px Arial, sans-serif';s.fillText('41151818  •  67794281',320,150);
+ rim(18,18,622,174,trip?5.9:4.7);rim(26,26,614,166,trip?2.5:1.9);
+ s.textAlign='center';s.direction='ltr';s.font='bold 44px Arial, sans-serif';if(trip){s.lineWidth=1.5;s.strokeText('GreenTop_Rotana',320,71);}s.fillText('GreenTop_Rotana',320,71);s.direction='rtl';s.font='bold 21px Arial, sans-serif';if(trip){s.lineWidth=.9;s.strokeText(company,320,106);}s.fillText(company,320,106);
+ s.lineWidth=2.6;s.beginPath();s.moveTo(44,117);s.lineTo(596,117+(rnd()-.5)*1.4);s.stroke();s.direction='ltr';s.font='bold 32px Arial, sans-serif';if(trip){s.lineWidth=1.3;s.strokeText('41151818  •  67794281',320,150);}s.fillText('41151818  •  67794281',320,150);
  // Uneven pressure from a hand-applied ink pad: a strong side and a lighter side.
  const pressAngle=rnd()*Math.PI*2,px=Math.cos(pressAngle),py=Math.sin(pressAngle);
  const patches=Array.from({length:5},()=>({x:rnd()*640,y:rnd()*192,rx:35+rnd()*100,ry:8+rnd()*35,a:.12+rnd()*.30}));
@@ -155,13 +156,13 @@ async function renderInvoice(d,link){
    }
    if(base>0&&wear>0){const chip=Math.sin(x*.61+yy*.93)+Math.sin(x*.22-yy*1.31);a*=1-wear*(chip>.25?.90:.25);}
   }
-  if(a>0){p[k]=Math.round(31+grain*10);p[k+1]=Math.round(30+grain*9);p[k+2]=Math.round(76+grain*18);p[k+3]=Math.round(255*a);}else p[k+3]=0;
+  if(a>0){p[k]=Math.round((trip?39:31)+grain*10);p[k+1]=Math.round((trip?20:30)+grain*9);p[k+2]=Math.round((trip?73:76)+grain*18);p[k+3]=Math.round(255*(trip?Math.min(1,a*1.19):a));}else p[k+3]=0;
  }
  s.putImageData(im,0,0);
  // Broken rim contacts and paper-grain pinholes, concentrated rather than globally faded.
  s.globalCompositeOperation='destination-out';
  for(const a of dry){const count=15+Math.floor(rnd()*18);for(let n=0;n<count;n++){const x=a.x+(rnd()-.5)*a.rx*2,yy=a.y+(rnd()-.5)*a.ry*2;s.globalAlpha=.27+rnd()*.42;s.beginPath();s.ellipse(x,yy,.65+rnd()*2.3,.35+rnd()*1.1,rnd()*Math.PI,0,Math.PI*2);s.fill();}}
- s.globalCompositeOperation='source-over';s.fillStyle='#242454';
+ s.globalCompositeOperation='source-over';s.fillStyle=trip?'#321b57':'#242454';
  // A few local ink deposits and short uneven smears along different edges.
  const marks=4+Math.floor(rnd()*3);
  for(let m=0;m<marks;m++){
@@ -171,7 +172,15 @@ async function renderInvoice(d,link){
  }
  s.globalAlpha=1;
  // Vary position in a reserved blank region; never cover QR, payment, or legal text.
- c.save();if(trip){c.translate(645+dx*.66,y+200+dy*.5);c.rotate(angle);c.globalAlpha=opacity;c.drawImage(stamp,-150,-45,300,90);}else{c.translate(500+dx,stampY+dy);c.rotate(angle);c.globalAlpha=opacity;c.drawImage(stamp,-270,-81,540,162);}c.restore();
+ c.save();if(trip){
+  c.translate(645+dx*.66,y+200+dy*.5);
+  // Original decorative company approval flourish, drawn first so the ink stamp overlaps it.
+  c.save();c.translate(3,37);c.rotate(-.19);c.strokeStyle='#1676b5';c.lineCap='round';c.lineJoin='round';
+  c.lineWidth=4.4;c.beginPath();c.moveTo(-125,23);c.bezierCurveTo(-108,-2,-88,-39,-80,-51);c.bezierCurveTo(-89,-33,-114,10,-116,22);c.bezierCurveTo(-118,30,-98,22,-80,14);c.bezierCurveTo(-65,6,-56,-13,-59,-9);c.bezierCurveTo(-69,3,-89,24,-75,21);c.bezierCurveTo(-60,18,-49,2,-43,-2);c.bezierCurveTo(-49,11,-54,20,-42,15);c.bezierCurveTo(-25,8,-20,-6,-16,-4);c.bezierCurveTo(-27,11,-31,20,-17,14);c.bezierCurveTo(7,4,21,-18,15,-20);c.bezierCurveTo(8,-21,-5,8,-4,27);c.stroke();
+  c.lineWidth=5.3;c.beginPath();c.moveTo(-101,24);c.bezierCurveTo(-24,8,62,-7,151,-23);c.bezierCurveTo(126,-10,66,1,19,8);c.stroke();
+  c.lineWidth=2.3;c.beginPath();c.moveTo(-34,31);c.bezierCurveTo(14,24,61,10,104,-5);c.stroke();c.restore();
+  c.rotate(angle);c.globalAlpha=opacity;c.drawImage(stamp,-150,-45,300,90);
+ }else{c.translate(500+dx,stampY+dy);c.rotate(angle);c.globalAlpha=opacity;c.drawImage(stamp,-270,-81,540,162);}c.restore();
  if(trip){
   c.strokeStyle=accent;c.lineWidth=1.6;c.beginPath();c.moveTo(185,y+329);c.lineTo(335,y+329);c.moveTo(665,y+329);c.lineTo(815,y+329);c.stroke();
   text('GreenTop_Rotana',500,y+339,35,textInk,'center',true);
