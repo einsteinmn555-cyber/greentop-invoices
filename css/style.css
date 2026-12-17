@@ -562,3 +562,17 @@ button {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Customer-facing company identity */
+.brand-copy .brand-kicker {
+  font-size: clamp(0.83rem, 3.6vw, 1.05rem);
+  letter-spacing: 0.02em;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.brand-copy .brand-company {
+  margin: 3px 0 8px;
+  color: var(--muted);
+  font-size: 0.7rem;
+  line-height: 1.65;
+}

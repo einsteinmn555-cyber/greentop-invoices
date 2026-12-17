@@ -652,3 +652,21 @@ select:focus {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Customer-facing company identity */
+.site-brand { min-width: 0; }
+.site-brand img, .website-link { flex-shrink: 0; }
+.site-brand strong { overflow-wrap: anywhere; }
+.site-brand small { line-height: 1.5; text-transform: none; }
+.hero-kicker { letter-spacing: 0.04em; }
+.review-hero .hero-company {
+  display: none;
+  margin: 0 0 9px;
+  color: #c6d6ca;
+  font-size: 0.72rem;
+  line-height: 1.65;
+}
+.site-footer .footer-company { font-size: 0.7rem; font-weight: 400; line-height: 1.65; }
+@media (max-width: 370px) {
+  .review-hero .hero-company { display: block; }
+}
