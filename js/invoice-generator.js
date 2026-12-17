@@ -39,14 +39,14 @@ async function renderInvoice(d,link){
  const labels={number:['رقم الفاتورة','Invoice No.'],issue:['تاريخ الإصدار','Issue Date'],customer:['العميل','Customer'],phone:['رقم الهاتف','Phone'],pickup:['الانطلاق','Pickup'],destination:['الوجهة','Destination'],vehicle:['السيارة','Vehicle'],start:d.type==='trip'?['تاريخ الرحلة','Trip Date']:['تاريخ البداية','Start Date'],end:['تاريخ النهاية','End Date'],days:['أيام التوصيل','Service Days'],schedule:['مواعيد التوصيل','Schedule'],time:['وقت الانطلاق','Pickup Time'],passengers:['الركاب','Passengers'],bags:['الحقائب','Luggage'],route:['نوع الرحلة','Trip Details'],duration:['مدة التأجير','Duration'],coverage:['تفاصيل الباقة','Package Details'],payment:['طريقة الدفع','Payment Method'],paymentDate:['تاريخ السداد','Payment Date'],notes:['ملاحظات','Notes']};
  const ids=['number','issue','customer','phone','start','time','pickup','destination','vehicle',...extra[d.type].map(x=>x[0]).filter(x=>!['start','time'].includes(x)),'payment','paymentDate','notes'];
  const labelRows=ids.filter(id=>fmt(d[id])&&!(id==='customer'&&fmt(d.customer).replace(/\D/g,'')===fmt(d.phone).replace(/\D/g,'')&&/^عميل\s*[—-]/.test(d.customer))).map(id=>[...labels[id],['issue','start','end','paymentDate'].includes(id)?displayDate(d[id]):id==='time'?displayTime(d[id]):d[id]]);
- const rowInfo=labelRows.map(([label,en,value])=>({label,en,value:lines(value,455,25,true)}));const rowHeight=r=>Math.max(58,r.value.length*34+22);const sum=rowInfo.reduce((s,r)=>s+rowHeight(r),0);const height=300+sum+702;canvas.height=height;c=canvas.getContext('2d');c.fillStyle=bg;c.fillRect(0,0,1000,height);c.strokeStyle=accent;c.lineWidth=4;c.strokeRect(22,22,956,height-44);
+ const rowInfo=labelRows.map(([label,en,value])=>({label,en,value:lines(value,455,25,true)}));const rowHeight=r=>Math.max(58,r.value.length*34+22);const sum=rowInfo.reduce((s,r)=>s+rowHeight(r),0);const height=300+sum+740;canvas.height=height;c=canvas.getContext('2d');c.fillStyle=bg;c.fillRect(0,0,1000,height);c.strokeStyle=accent;c.lineWidth=4;c.strokeRect(22,22,956,height-44);
  if(d.type==='rental'){c.setLineDash([10,10]);c.strokeRect(35,35,930,height-70);c.setLineDash([]);}
  c.fillStyle=accent;c.fillRect(36,36,928,150);
  const logo=new Image();logo.crossOrigin='anonymous';logo.src='/assets/green-top-logo.webp';await new Promise((res,rej)=>{if(logo.complete&&logo.naturalWidth)return res();logo.onload=res;logo.onerror=()=>rej(Error('تعذّر تحميل شعار الشركة.'));});
  c.drawImage(logo,802,43,132,132);text('GreenTop_Rotana',760,91,43,'#fff','right',true);text(company,760,133,24,'#fff');text('E.invoice',500,258,59,'#88602b','center',true);
  if(d.type==='subscription'){c.save();c.globalAlpha=.045;c.drawImage(logo,210,300+sum/2-245,580,580);c.restore();}
  let y=300;for(const [i,row] of rowInfo.entries()){const h=rowHeight(row);if(d.type!=='subscription'){c.fillStyle=i%2?'#fffdf7':'#fdfaf0';c.fillRect(48,y,904,h-4);}c.strokeStyle='#c9c4aa';c.lineWidth=1;c.beginPath();c.moveTo(48,y+h-2);c.lineTo(952,y+h-2);c.stroke();text(row.label,926,y+35,23,accent,'right',true);text(row.en,72,y+35,20,accent,'left',true);row.value.forEach((v,j)=>{font(25,true);c.fillStyle='#17251a';c.textAlign='center';c.direction=/[\u0600-\u06ff]/.test(v)?'rtl':'ltr';c.fillText(v,500,y+34+j*34,455);});y+=h;}
- y+=12;c.fillStyle=accent;c.fillRect(48,y,690,146);text(d.type==='trip'?'سعر الرحلة':'المبلغ الإجمالي',710,y+38,25,'#fff');text(d.type==='trip'?'Trip Price':'Total Amount',75,y+38,22,'#fff','left',true);text(money(d.amount),393,y+89,46,'#fff','center',true);if(d.status==='partial'){text('Remaining / المتبقي: '+money(d.amount-d.paid),393,y+126,21,'#fff','center',true);}else if(d.status==='unpaid'){text('Unpaid / غير مدفوعة',393,y+126,21,'#fff','center',true);}
+ const stampY=y+150; y+=300;c.fillStyle=accent;c.fillRect(48,y,690,146);text(d.type==='trip'?'سعر الرحلة':'المبلغ الإجمالي',710,y+38,25,'#fff');text(d.type==='trip'?'Trip Price':'Total Amount',75,y+38,22,'#fff','left',true);text(money(d.amount),393,y+89,46,'#fff','center',true);if(d.status==='partial'){text('Remaining / المتبقي: '+money(d.amount-d.paid),393,y+126,21,'#fff','center',true);}else if(d.status==='unpaid'){text('Unpaid / غير مدفوعة',393,y+126,21,'#fff','center',true);}
  if(d.status==='paid'){
   // Fixed clean bronze payment seal. No date, stars, or duplicated wording.
   c.save();c.translate(850,y+73);
@@ -62,7 +62,8 @@ async function renderInvoice(d,link){
   c.beginPath();c.moveTo(-22,45);c.bezierCurveTo(-2,36,10,48,23,44);c.bezierCurveTo(9,51,-3,43,-22,45);c.fill();
   c.restore();
  }else{text(statuses[d.status],850,y+67,19,accent,'center',true);text(d.status==='partial'?'PARTIALLY PAID':'UNPAID',850,y+94,14,accent,'center',true);}
- y+=165;renderQr(c,link,54,y,4);text('امسح الرمز لعرض الفاتورة',938,y+32,23,accent,'right',true);text('الحجز: 41151818  |  خدمة العملاء: 67794281',938,y+75,24,accent,'right',true);text('www.greentaxikw.com',938,y+113,22,accent);text(company,938,y+151,22,accent);
+ y+=165;renderQr(c,link,54,y,4);text('امسح الرمز لعرض الفاتورة',938,y+32,23,accent,'right',true);text('الحجز: 41151818  |  خدمة العملاء: 67794281',938,y+68,24,accent,'right',true);text('info@greentaxikw.com',938,y+104,22,accent);text('www.greentaxikw.com',938,y+140,22,accent);text(company,938,y+176,22,accent);
+ text('ترخيص رقم : 2024/24966  |  سجل تجاري : 509275',938,y+212,22,accent);
  // Deterministic company ink impression: independent of other invoice rendering.
  const stamp=document.createElement('canvas');stamp.width=640;stamp.height=192;const s=stamp.getContext('2d',{willReadFrequently:true});
  let seed=2166136261;for(const ch of String(d.number)){seed=Math.imul(seed^ch.charCodeAt(0),16777619)>>>0;}
@@ -90,13 +91,7 @@ async function renderInvoice(d,link){
  const side=rnd()<.5?0:1,spot=65+rnd()*510,edge=side?174:18,dir=side?1:-1;
  for(let n=0;n<38+rnd()*40;n++){const x=spot+(rnd()+rnd()-1)*45,yy=edge+dir*(rnd()**2)*8;s.globalAlpha=.10+rnd()*.28;s.beginPath();s.ellipse(x,yy,.25+rnd()*1.15,.18+rnd()*.55,rnd()*Math.PI,0,Math.PI*2);s.fill();}
  s.globalAlpha=.19;s.beginPath();s.moveTo(spot-12,edge+dir*2);s.quadraticCurveTo(spot+1,edge+dir*5,spot+18,edge+dir*2.8);s.quadraticCurveTo(spot+3,edge+dir*3,spot-12,edge+dir*2);s.fill();
- c.save();c.translate(366+dx,y+288+dy);c.rotate(angle);c.globalAlpha=opacity;c.drawImage(stamp,-306,-92,612,184);c.restore();
- // Fixed company registration footer, separated from the variable ink impression.
- c.strokeStyle='#a69c76';c.lineWidth=1;c.beginPath();c.moveTo(55,height-88);c.lineTo(945,height-88);c.stroke();
- text('ترخيص رقم :',935,height-53,23,'#67502b','right',true);
- text('2024/24966',790,height-53,23,'#67502b','right',true);
- text('سجل تجاري :',465,height-53,23,'#67502b','right',true);
- text('509275',310,height-53,23,'#67502b','right',true);
+ c.save();c.translate(393+dx,stampY+dy);c.rotate(angle);c.globalAlpha=opacity;c.drawImage(stamp,-306,-92,612,184);c.restore();
  return canvas;
 }
 function pdfFromCanvas(canvas,name){
