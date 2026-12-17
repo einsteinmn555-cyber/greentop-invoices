@@ -589,3 +589,7 @@ button {
 
 /* Softer portal lettering, with a restrained dark shadow. */
 .brand-copy h1,.state-panel h2,.viewer-heading h2,.button-secondary span {text-shadow:0 1px 2px rgba(0,0,0,.42);}
+
+.policy-link {width:fit-content;max-width:100%;padding:8px 16px;border:1px solid rgba(185,174,137,.23);border-radius:10px;background:rgba(185,174,137,.045);text-decoration:none;}
+.policy-link:hover,.policy-link:focus-visible {border-color:#bdb59a;text-decoration:underline;}
+.review-link {margin-top:3px;}
