@@ -44,6 +44,19 @@ async function renderInvoice(d,link){
  if(d.type==='rental'){c.setLineDash([10,10]);c.strokeRect(35,35,930,height-70);c.setLineDash([]);}
  c.fillStyle=accent;c.fillRect(36,36,928,150);
  const logo=new Image();logo.crossOrigin='anonymous';logo.src='/assets/green-top-logo.webp';await new Promise((res,rej)=>{if(logo.complete&&logo.naturalWidth)return res();logo.onload=res;logo.onerror=()=>rej(Error('تعذّر تحميل شعار الشركة.'));});
+ // Trip watermark: monochrome foreground from the original logo, behind all text.
+ if(trip){
+  let rowY=300;for(const [i,row] of rowInfo.entries()){const rh=rowHeight(row);c.fillStyle=i%2?'#fffdf7':'#fdfaf0';c.fillRect(48,rowY,904,rh-4);rowY+=rh;}
+  const wm=document.createElement('canvas');wm.width=530;wm.height=530;
+  const wc=wm.getContext('2d',{willReadFrequently:true});
+  wc.drawImage(logo,logo.naturalWidth*100/720,logo.naturalHeight*65/720,logo.naturalWidth*530/720,logo.naturalHeight*530/720,0,0,530,530);
+  const mask=wc.getImageData(0,0,530,530),p=mask.data;
+  for(let i=0;i<p.length;i+=4){const lum=.2126*p[i]+.7152*p[i+1]+.0722*p[i+2];const alpha=Math.max(0,Math.min(1,(lum-38)/115));p[i]=p[i+1]=p[i+2]=40;p[i+3]=Math.round(p[i+3]*alpha);}
+  wc.putImageData(mask,0,0);
+  c.save();c.beginPath();c.rect(44,191,912,height-225);c.clip();c.globalAlpha=.038;
+  // Large, pale crest, fitted to the printable sheet rather than a small central mark.
+  c.drawImage(wm,45,191,910,height-225);c.restore();
+ }
  c.drawImage(logo,802,43,132,132);text('GreenTop_Rotana',760,91,43,'#fff','right',true);text(company,760,133,24,'#fff','right',true);text('E.invoice',500,258,59,'#68451c','center',true);
  if(d.type==='subscription'){c.save();c.globalAlpha=.045;c.drawImage(logo,210,300+sum/2-245,580,580);c.restore();}
  // Compact vector pictograms are embedded in every template, independent of emoji font support.
@@ -58,7 +71,7 @@ async function renderInvoice(d,link){
  else if(id==='phone'){c.lineWidth=3.6;c.beginPath();c.moveTo(-6,-7);c.quadraticCurveTo(-7,4,7,7);c.stroke();c.beginPath();c.moveTo(-6,-7);c.lineTo(-3,-3);c.moveTo(7,7);c.lineTo(3,4);c.stroke();}
  else {c.beginPath();c.roundRect(-7,-9,14,18,2);c.stroke();for(const k of [-4,0,4]){c.beginPath();c.moveTo(-4,k);c.lineTo(4,k);c.stroke();}}
  c.restore();}
- let y=300;for(const [i,row] of rowInfo.entries()){const h=rowHeight(row);if(d.type!=='subscription'){c.fillStyle=i%2?'#fffdf7':'#fdfaf0';c.fillRect(48,y,904,h-4);}c.strokeStyle='#c9c4aa';c.lineWidth=1;c.beginPath();c.moveTo(48,y+h-2);c.lineTo(952,y+h-2);c.stroke();rowIcon(row.id,938,y+26);text(row.label,921,y+35,22,textInk,'right',true);text(row.en,72,y+35,20,textInk,'left',true);row.value.forEach((v,j)=>{font(25,true);c.fillStyle=bodyInk;c.textAlign='center';c.direction=/[\u0600-\u06ff]/.test(v)?'rtl':'ltr';c.fillText(v,500,y+34+j*34,455);});y+=h;}
+ let y=300;for(const [i,row] of rowInfo.entries()){const h=rowHeight(row);if(!trip&&d.type!=='subscription'){c.fillStyle=i%2?'#fffdf7':'#fdfaf0';c.fillRect(48,y,904,h-4);}c.strokeStyle='#c9c4aa';c.lineWidth=1;c.beginPath();c.moveTo(48,y+h-2);c.lineTo(952,y+h-2);c.stroke();rowIcon(row.id,938,y+26);text(row.label,921,y+35,22,textInk,'right',true);text(row.en,72,y+35,20,textInk,'left',true);row.value.forEach((v,j)=>{font(25,true);c.fillStyle=bodyInk;c.textAlign='center';c.direction=/[\u0600-\u06ff]/.test(v)?'rtl':'ltr';c.fillText(v,500,y+34+j*34,455);});y+=h;}
  const stampY=y+210; y+=trip?12:420;
  // Integrated payment panel, with a soft transition into the bronze seal.
  c.fillStyle=accent;if(trip){c.beginPath();c.roundRect(48,y,904,146,9);c.fill();}else{c.fillRect(48,y,650,146);}
