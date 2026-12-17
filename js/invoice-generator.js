@@ -32,7 +32,7 @@ function qrMatrix(value){
 }
 function renderQr(ctx,link,x,y,scale){const m=qrMatrix(link);ctx.fillStyle='#fff';ctx.fillRect(x,y,(m.length+8)*scale,(m.length+8)*scale);ctx.fillStyle='#111';m.forEach((r,j)=>r.forEach((b,i)=>{if(b)ctx.fillRect(x+(i+4)*scale,y+(j+4)*scale,scale,scale);}));}
 async function renderInvoice(d,link){
- const [title,en,bg,accent]=types[d.type];const trip=d.type==='trip';const canvas=document.createElement('canvas');canvas.width=1000;canvas.height=2400;let c=canvas.getContext('2d');
+ const [title,en,bg,accent]=types[d.type];const trip=d.type==='trip',textInk='#102e22',bodyInk='#101810';const canvas=document.createElement('canvas');canvas.width=1000;canvas.height=2400;let c=canvas.getContext('2d');
  const font=(size,bold=false)=>{c.font=(bold?'bold ':'')+size+'px Arial, sans-serif';};
  function text(s,x,y,size,color,align='right',bold=false){font(size,bold);c.fillStyle=color;c.textAlign=align;c.direction=align==='right'?'rtl':'ltr';c.fillText(String(s),x,y);}
  function lines(s,max,size,bold=false){font(size,bold);let out=[];for(const paragraph of String(s).split('\n')){let line='';for(const word of paragraph.split(/\s+/)){const candidate=line?line+' '+word:word;if(c.measureText(candidate).width<=max){line=candidate;continue;}if(line)out.push(line);line='';let part='';for(const ch of word){if(c.measureText(part+ch).width>max){out.push(part);part=ch;}else part+=ch;}line=part;}if(line)out.push(line);}return out.length?out:['—'];}
@@ -40,11 +40,11 @@ async function renderInvoice(d,link){
  const ids=['number','issue','customer','phone','start','time','pickup','destination','vehicle',...extra[d.type].map(x=>x[0]).filter(x=>!['start','time'].includes(x)),'payment','paymentDate','notes'];
  const printable={...d};if(d.type==='trip'&&fmt(d.children)&&Number(d.children)>0){printable.passengers=String(d.passengers);printable.children=String(d.children);}if(trip){printable.customer=fmt(d.customer).replace(/^عميل\s*[—–-]\s*(?=\+?\d)/,'');}
  const labelRows=ids.filter(id=>fmt(d[id])&&!(id==='customer'&&fmt(d.customer).replace(/\D/g,'')===fmt(d.phone).replace(/\D/g,'')&&/^عميل\s*[—-]/.test(d.customer))).map(id=>[id,...labels[id],['issue','start','end','paymentDate'].includes(id)?displayDate(d[id]):id==='time'?displayTime(d[id]):printable[id]]);
- const rowInfo=labelRows.map(([id,label,en,value])=>({id,label,en,value:lines(String(value),455,25,true)}));const rowHeight=r=>Math.max(58,r.value.length*34+22);const sum=rowInfo.reduce((s,r)=>s+rowHeight(r),0);const height=300+sum+(trip?805:800);canvas.height=height;c=canvas.getContext('2d');c.fillStyle=bg;c.fillRect(0,0,1000,height);c.strokeStyle=accent;c.lineWidth=4;c.strokeRect(22,22,956,height-44);
+ const rowInfo=labelRows.map(([id,label,en,value])=>({id,label,en,value:lines(String(value),455,25,true)}));const rowHeight=r=>Math.max(58,r.value.length*34+22);const sum=rowInfo.reduce((s,r)=>s+rowHeight(r),0);const height=300+sum+(trip?905:860);canvas.width=2000;canvas.height=height*2;c=canvas.getContext('2d');c.scale(2,2);c.fillStyle=bg;c.fillRect(0,0,1000,height);c.strokeStyle=accent;c.lineWidth=4;c.strokeRect(22,22,956,height-44);
  if(d.type==='rental'){c.setLineDash([10,10]);c.strokeRect(35,35,930,height-70);c.setLineDash([]);}
  c.fillStyle=accent;c.fillRect(36,36,928,150);
  const logo=new Image();logo.crossOrigin='anonymous';logo.src='/assets/green-top-logo.webp';await new Promise((res,rej)=>{if(logo.complete&&logo.naturalWidth)return res();logo.onload=res;logo.onerror=()=>rej(Error('تعذّر تحميل شعار الشركة.'));});
- c.drawImage(logo,802,43,132,132);text('GreenTop_Rotana',760,91,43,'#fff','right',true);text(company,760,133,24,'#fff');text('E.invoice',500,258,59,'#88602b','center',true);
+ c.drawImage(logo,802,43,132,132);text('GreenTop_Rotana',760,91,43,'#fff','right',true);text(company,760,133,24,'#fff','right',true);text('E.invoice',500,258,59,'#68451c','center',true);
  if(d.type==='subscription'){c.save();c.globalAlpha=.045;c.drawImage(logo,210,300+sum/2-245,580,580);c.restore();}
  // Compact vector pictograms are embedded in every template, independent of emoji font support.
  function rowIcon(id,x,y){c.save();c.translate(x,y);c.lineJoin='round';c.lineCap='round';c.lineWidth=1.7;c.strokeStyle=accent;c.fillStyle=accent;
@@ -58,8 +58,8 @@ async function renderInvoice(d,link){
  else if(id==='phone'){c.lineWidth=3.6;c.beginPath();c.moveTo(-6,-7);c.quadraticCurveTo(-7,4,7,7);c.stroke();c.beginPath();c.moveTo(-6,-7);c.lineTo(-3,-3);c.moveTo(7,7);c.lineTo(3,4);c.stroke();}
  else {c.beginPath();c.roundRect(-7,-9,14,18,2);c.stroke();for(const k of [-4,0,4]){c.beginPath();c.moveTo(-4,k);c.lineTo(4,k);c.stroke();}}
  c.restore();}
- let y=300;for(const [i,row] of rowInfo.entries()){const h=rowHeight(row);if(d.type!=='subscription'){c.fillStyle=i%2?'#fffdf7':'#fdfaf0';c.fillRect(48,y,904,h-4);}c.strokeStyle='#c9c4aa';c.lineWidth=1;c.beginPath();c.moveTo(48,y+h-2);c.lineTo(952,y+h-2);c.stroke();rowIcon(row.id,938,y+26);text(row.label,921,y+35,22,accent,'right',true);text(row.en,72,y+35,20,accent,'left',true);row.value.forEach((v,j)=>{font(25,true);c.fillStyle='#17251a';c.textAlign='center';c.direction=/[\u0600-\u06ff]/.test(v)?'rtl':'ltr';c.fillText(v,500,y+34+j*34,455);});y+=h;}
- const stampY=y+180; y+=trip?12:360;
+ let y=300;for(const [i,row] of rowInfo.entries()){const h=rowHeight(row);if(d.type!=='subscription'){c.fillStyle=i%2?'#fffdf7':'#fdfaf0';c.fillRect(48,y,904,h-4);}c.strokeStyle='#c9c4aa';c.lineWidth=1;c.beginPath();c.moveTo(48,y+h-2);c.lineTo(952,y+h-2);c.stroke();rowIcon(row.id,938,y+26);text(row.label,921,y+35,22,textInk,'right',true);text(row.en,72,y+35,20,textInk,'left',true);row.value.forEach((v,j)=>{font(25,true);c.fillStyle=bodyInk;c.textAlign='center';c.direction=/[\u0600-\u06ff]/.test(v)?'rtl':'ltr';c.fillText(v,500,y+34+j*34,455);});y+=h;}
+ const stampY=y+210; y+=trip?12:420;
  // Integrated payment panel, with a soft transition into the bronze seal.
  c.fillStyle=accent;if(trip){c.beginPath();c.roundRect(48,y,904,146,9);c.fill();}else{c.fillRect(48,y,650,146);}
  if(!trip&&d.status==='paid'){
@@ -84,13 +84,13 @@ async function renderInvoice(d,link){
   c.beginPath();c.moveTo(-22,45);c.bezierCurveTo(-2,36,10,48,23,44);c.bezierCurveTo(9,51,-3,43,-22,45);c.fill();
   c.restore();
  }else{text(statuses[d.status],trip?704:850,y+67,19,trip?'#fff':accent,'center',true);text(d.status==='partial'?'PARTIALLY PAID':'UNPAID',trip?704:850,y+94,14,trip?'#fff':accent,'center',true);}
- y+=165;renderQr(c,link,54,y,4);text('امسح الرمز لعرض الفاتورة',938,y+32,23,accent,'right',true);text('الحجز: 41151818  |  خدمة العملاء: 67794281',938,y+68,24,accent,'right',true);text(trip?'البريد الإلكتروني: info@greentaxikw.com':'info@greentaxikw.com',938,y+104,22,accent);text('www.greentaxikw.com',938,y+140,22,accent);text(company,938,y+176,22,accent);
- if(!trip)text('ترخيص رقم : 2024/24966  |  سجل تجاري : 509275',938,y+212,22,accent);
+ y+=165;renderQr(c,link,54,y,4);c.save();c.direction='rtl';font(20,true);c.fillStyle='#000000';c.textAlign='center';c.fillText('تحقق من الفاتورة',136,y+190,182);c.restore();text('Verify Invoice',136,y+211,16,'#000000','center',true);text('الحجز: 41151818  |  خدمة العملاء: 67794281',938,y+44,24,textInk,'right',true);text('البريد الإلكتروني: info@greentaxikw.com',938,y+88,22,textInk,'right',true);text('الموقع الرسمي: www.greentaxikw.com',938,y+132,22,textInk,'right',true);text(company,938,y+176,22,textInk,'right',true);
+ if(!trip)text('ترخيص رقم : 2024/24966  |  سجل تجاري : 509275',938,y+212,22,textInk,'right',true);
  // Deterministic company ink impression: independent of other invoice rendering.
  const stamp=document.createElement('canvas');stamp.width=640;stamp.height=192;const s=stamp.getContext('2d',{willReadFrequently:true});
  let seed=2166136261;for(const ch of String(d.number)){seed=Math.imul(seed^ch.charCodeAt(0),16777619)>>>0;}
  const rnd=()=>{seed=(seed+0x6D2B79F5)>>>0;let t=seed;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;};
- const angle=(rnd()<.5?-1:1)*(.025+rnd()*.195),dx=(rnd()*2-1)*88,dy=(rnd()*2-1)*30,opacity=.96+rnd()*.04;
+ const angle=-(.24+rnd()*.16),dx=(rnd()*2-1)*72,dy=(rnd()*2-1)*12,opacity=.98+rnd()*.02;
  const ink=s.createLinearGradient(rnd()*640,0,rnd()*640,192);
  ink.addColorStop(0,'#242450');ink.addColorStop(.43,'#25265e');ink.addColorStop(1,'#303064');
  s.strokeStyle=ink;s.fillStyle=ink;s.lineJoin='round';s.lineCap='round';
@@ -103,20 +103,20 @@ async function renderInvoice(d,link){
  const pressAngle=rnd()*Math.PI*2,px=Math.cos(pressAngle),py=Math.sin(pressAngle);
  const patches=Array.from({length:5},()=>({x:rnd()*640,y:rnd()*192,rx:35+rnd()*100,ry:8+rnd()*35,a:.12+rnd()*.30}));
  const dry=Array.from({length:5},()=>({x:25+rnd()*590,y:rnd()<.65?(rnd()<.5?18+rnd()*12:162+rnd()*12):47+rnd()*100,rx:10+rnd()*30,ry:3+rnd()*8,a:.14+rnd()*.27}));
- const dragAngle=rnd()*Math.PI*2,dragX=Math.cos(dragAngle),dragY=Math.sin(dragAngle),dragLen=3+rnd()*6;
- const wet=Array.from({length:3},()=>({x:70+rnd()*500,y:18+rnd()*156,rx:55+rnd()*75,ry:15+rnd()*25,a:.32+rnd()*.35}));
+ const dragAngle=rnd()*Math.PI*2,dragX=Math.cos(dragAngle),dragY=Math.sin(dragAngle),dragLen=7+rnd()*7;
+ const wet=Array.from({length:5},()=>({x:45+rnd()*550,y:18+rnd()*156,rx:65+rnd()*100,ry:19+rnd()*34,a:.48+rnd()*.40}));
  const im=s.getImageData(0,0,640,192),p=im.data,mask=new Uint8ClampedArray(p);
  const alphaAt=(x,y)=>x>=0&&x<640&&y>=0&&y<192?mask[(y*640+x)*4+3]/255:0;
  for(let yy=0;yy<192;yy++)for(let x=0;x<640;x++){
   const k=(yy*640+x)*4,base=mask[k+3]/255;
   const tilt=Math.max(0,Math.min(1,.5+px*(x-320)/640+py*(yy-96)/192));
-  let pressure=.61+.39*tilt;for(const a of patches){const z=((x-a.x)/a.rx)**2+((yy-a.y)/a.ry)**2;if(z<1)pressure-=a.a*(1-z)**2;}for(const a of dry){const z=((x-a.x)/a.rx)**2+((yy-a.y)/a.ry)**2;if(z<1)pressure-=a.a*(1-z);}
+  let pressure=.70+.30*tilt;for(const a of patches){const z=((x-a.x)/a.rx)**2+((yy-a.y)/a.ry)**2;if(z<1)pressure-=a.a*(1-z)**2;}for(const a of dry){const z=((x-a.x)/a.rx)**2+((yy-a.y)/a.ry)**2;if(z<1)pressure-=a.a*(1-z);}
   pressure=Math.max(.39,Math.min(1,pressure+.10));const grain=rnd(),drop=rnd();
   let solid=base*pressure*(.88+.12*grain);if(base&&drop<.022+Math.max(0,.8-pressure)*.10)solid*=.18+rnd()*.45;
   // A wet contact patch pulls a little pigment sideways, without a full duplicate outline.
   let load=0;for(const a of wet){const z=((x-a.x)/a.rx)**2+((yy-a.y)/a.ry)**2;if(z<1)load=Math.max(load,a.a*(1-z));}
   let trail=0;if(load>.015){for(let n=1;n<=Math.ceil(dragLen);n++){const a=alphaAt(Math.round(x-dragX*n),Math.round(yy-dragY*n));trail=Math.max(trail,a*load*(1-n/(dragLen+1))*(.60+.40*grain));}}
-  const a=Math.max(solid,trail*(1-base*.7));if(a>0){p[k]=Math.round(31+grain*10);p[k+1]=Math.round(30+grain*9);p[k+2]=Math.round(76+grain*18);p[k+3]=Math.round(255*a);}else p[k+3]=0;
+  const a=Math.max(solid,trail*(1-base*.35));if(a>0){p[k]=Math.round(31+grain*10);p[k+1]=Math.round(30+grain*9);p[k+2]=Math.round(76+grain*18);p[k+3]=Math.round(255*a);}else p[k+3]=0;
  }
  s.putImageData(im,0,0);
  // Broken rim contacts and paper-grain pinholes, concentrated rather than globally faded.
@@ -124,26 +124,26 @@ async function renderInvoice(d,link){
  for(const a of dry){const count=15+Math.floor(rnd()*18);for(let n=0;n<count;n++){const x=a.x+(rnd()-.5)*a.rx*2,yy=a.y+(rnd()-.5)*a.ry*2;s.globalAlpha=.27+rnd()*.42;s.beginPath();s.ellipse(x,yy,.65+rnd()*2.3,.35+rnd()*1.1,rnd()*Math.PI,0,Math.PI*2);s.fill();}}
  s.globalCompositeOperation='source-over';s.fillStyle='#242454';
  // A few local ink deposits and short uneven smears along different edges.
- const marks=2+Math.floor(rnd()*2);
+ const marks=4+Math.floor(rnd()*3);
  for(let m=0;m<marks;m++){
-  const side=rnd()<.5?0:1,spot=50+rnd()*540,edge=side?174:18,dir=side?1:-1,span=13+rnd()*32;
-  s.globalAlpha=.34+rnd()*.22;s.beginPath();s.moveTo(spot-span*.7,edge+dir);s.bezierCurveTo(spot-span*.25,edge+dir*(4+rnd()*5),spot+span*.2,edge+dir*(1+rnd()*4),spot+span*.65,edge+dir*(2+rnd()*5));s.bezierCurveTo(spot+span*.2,edge+dir*.5,spot-span*.2,edge+dir*1.3,spot-span*.7,edge+dir);s.fill();
-  for(let n=0;n<25+Math.floor(rnd()*28);n++){const x=spot+(rnd()+rnd()-1)*span,yy=edge+dir*(rnd()**2)*10;s.globalAlpha=.14+rnd()*.42;s.beginPath();s.ellipse(x,yy,.45+rnd()*1.6,.25+rnd()*.85,rnd()*Math.PI,0,Math.PI*2);s.fill();}
+  const side=rnd()<.5?0:1,spot=50+rnd()*540,edge=side?174:18,dir=side?1:-1,span=19+rnd()*45;
+  s.globalAlpha=.49+rnd()*.27;s.beginPath();s.moveTo(spot-span*.7,edge+dir);s.bezierCurveTo(spot-span*.25,edge+dir*(6+rnd()*7),spot+span*.2,edge+dir*(1+rnd()*4),spot+span*.65,edge+dir*(2+rnd()*5));s.bezierCurveTo(spot+span*.2,edge+dir*.5,spot-span*.2,edge+dir*1.3,spot-span*.7,edge+dir);s.fill();
+  for(let n=0;n<25+Math.floor(rnd()*28);n++){const x=spot+(rnd()+rnd()-1)*span,yy=edge+dir*(rnd()**2)*10;s.globalAlpha=.23+rnd()*.49;s.beginPath();s.ellipse(x,yy,.7+rnd()*2.4,.4+rnd()*1.35,rnd()*Math.PI,0,Math.PI*2);s.fill();}
  }
  s.globalAlpha=1;
  // Vary position in a reserved blank region; never cover QR, payment, or legal text.
- c.save();if(trip){c.translate(327+dx*.77,y+310+dy*.9);c.rotate(angle);c.globalAlpha=opacity;c.drawImage(stamp,-218,-66,436,132);}else{c.translate(500+dx,stampY+dy);c.rotate(angle);c.globalAlpha=opacity;c.drawImage(stamp,-306,-92,612,184);}c.restore();
+ c.save();if(trip){c.translate(327+dx*.77,y+380+dy*.85);c.rotate(angle);c.globalAlpha=opacity;c.drawImage(stamp,-218,-66,436,132);}else{c.translate(500+dx,stampY+dy);c.rotate(angle);c.globalAlpha=opacity;c.drawImage(stamp,-270,-81,540,162);}c.restore();
  if(trip){
-  c.strokeStyle=accent;c.lineWidth=1.6;c.beginPath();c.moveTo(185,y+451);c.lineTo(335,y+451);c.moveTo(665,y+451);c.lineTo(815,y+451);c.stroke();
-  text('GreenTop_Rotana',500,y+462,35,accent,'center',true);
-  text('ترخيص رقم : 2024/24966  |  سجل تجاري : 509275',500,y+501,23,accent,'center');
-  c.fillStyle='#e4e9ce';c.beginPath();c.roundRect(48,y+522,904,54,13);c.fill();
-  c.save();c.direction='rtl';font(23,true);c.fillStyle=accent;c.textAlign='center';c.fillText('يرجى تقييم الرحلة بعد انتهائها من خلال رابط التقييم الموجود في بوابة الفواتير.',500,y+556,865);c.restore();
+  c.strokeStyle=accent;c.lineWidth=1.6;c.beginPath();c.moveTo(185,y+551);c.lineTo(335,y+551);c.moveTo(665,y+551);c.lineTo(815,y+551);c.stroke();
+  text('GreenTop_Rotana',500,y+562,35,textInk,'center',true);
+  text('ترخيص رقم : 2024/24966  |  سجل تجاري : 509275',500,y+601,23,textInk,'center',true);
+  c.fillStyle='#e4e9ce';c.beginPath();c.roundRect(48,y+622,904,54,13);c.fill();
+  c.save();c.direction='rtl';font(23,true);c.fillStyle=textInk;c.textAlign='center';c.fillText('يرجى تقييم الرحلة بعد انتهائها من خلال رابط التقييم الموجود في بوابة الفواتير.',500,y+656,865);c.restore();
  }
  return canvas;
 }
 function pdfFromCanvas(canvas,name){
- const b=atob(canvas.toDataURL('image/jpeg',.92).split(',')[1]);const image=Uint8Array.from(b,c=>c.charCodeAt(0));const enc=new TextEncoder();const chunks=[];let len=0;const add=x=>{const a=typeof x==='string'?enc.encode(x):x;chunks.push(a);len+=a.length;};const offsets=[0];const obj=(n,content)=>{offsets[n]=len;add(n+' 0 obj\n'+content+'\nendobj\n');};
+ const b=atob(canvas.toDataURL('image/jpeg',.97).split(',')[1]);const image=Uint8Array.from(b,c=>c.charCodeAt(0));const enc=new TextEncoder();const chunks=[];let len=0;const add=x=>{const a=typeof x==='string'?enc.encode(x):x;chunks.push(a);len+=a.length;};const offsets=[0];const obj=(n,content)=>{offsets[n]=len;add(n+' 0 obj\n'+content+'\nendobj\n');};
  add('%PDF-1.4\n');const w=595.28,h=w*canvas.height/canvas.width;
  obj(1,'<< /Type /Catalog /Pages 2 0 R >>');obj(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>');obj(3,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+w+' '+h+'] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>');
  offsets[4]=len;add('4 0 obj\n<< /Type /XObject /Subtype /Image /Width '+canvas.width+' /Height '+canvas.height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+image.length+' >>\nstream\n');add(image);add('\nendstream\nendobj\n');
