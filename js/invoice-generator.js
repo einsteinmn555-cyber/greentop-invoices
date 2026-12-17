@@ -34,9 +34,9 @@ function qrMatrix(value){
 }
 function renderQr(ctx,link,x,y,scale){const m=qrMatrix(link);ctx.fillStyle='#fff';ctx.fillRect(x,y,(m.length+8)*scale,(m.length+8)*scale);ctx.fillStyle='#111';m.forEach((r,j)=>r.forEach((b,i)=>{if(b)ctx.fillRect(x+(i+4)*scale,y+(j+4)*scale,scale,scale);}));}
 async function renderInvoice(d,link){
- const [title,en,bg,accent]=types[d.type];const trip=d.type==='trip',textInk='#102e22',bodyInk='#101810';const canvas=document.createElement('canvas');canvas.width=1000;canvas.height=2400;let c=canvas.getContext('2d');
+ const [title,en,bg,accent]=types[d.type];const trip=d.type==='trip',textInk=trip?'#24311f':'#102e22',bodyInk=trip?'#2b2b2b':'#101810',secondaryInk=trip?'#4a4a4a':textInk;const canvas=document.createElement('canvas');canvas.width=1000;canvas.height=2400;let c=canvas.getContext('2d');
  const font=(size,bold=false)=>{c.font=(bold?'bold ':'')+size+'px Arial, sans-serif';};
- function text(s,x,y,size,color,align='right',bold=false){font(size,bold);c.fillStyle=color;c.textAlign=align;c.direction=align==='right'?'rtl':'ltr';if(trip&&color==='#fff'){c.save();c.strokeStyle='#fff';c.lineWidth=.65;c.lineJoin='round';c.strokeText(String(s),x,y);c.restore();}c.fillText(String(s),x,y);}
+ function text(s,x,y,size,color,align='right',bold=false){font(size,bold);c.fillStyle=trip&&color==='#fff'?'#f1f3ee':color;c.textAlign=align;c.direction=align==='right'?'rtl':'ltr';if(trip&&color==='#fff'){c.save();c.strokeStyle='#f1f3ee';c.shadowColor='#55624c';c.shadowOffsetY=.35;c.shadowBlur=0;c.lineWidth=.85;c.lineJoin='round';c.strokeText(String(s),x,y);c.restore();}c.fillText(String(s),x,y);}
  function lines(s,max,size,bold=false){font(size,bold);let out=[];for(const paragraph of String(s).split('\n')){let line='';for(const word of paragraph.split(/\s+/)){const candidate=line?line+' '+word:word;if(c.measureText(candidate).width<=max){line=candidate;continue;}if(line)out.push(line);line='';let part='';for(const ch of word){if(c.measureText(part+ch).width>max){out.push(part);part=ch;}else part+=ch;}line=part;}if(line)out.push(line);}return out.length?out:['—'];}
  const labels={number:['رقم الفاتورة','Invoice No.'],issue:['تاريخ الإصدار','Issue Date'],customer:['العميل','Customer'],phone:['رقم الهاتف','Phone'],pickup:['الانطلاق','Pickup'],destination:['الوجهة','Destination'],vehicle:['السيارة','Vehicle'],start:d.type==='trip'?['تاريخ الرحلة','Trip Date']:['تاريخ البداية','Start Date'],end:['تاريخ النهاية','End Date'],days:['أيام التوصيل','Service Days'],schedule:['مواعيد التوصيل','Schedule'],time:['وقت الانطلاق','Pickup Time'],passengers:['الركاب','Passengers'],children:['منهم أطفال','Children included'],bags:['الحقائب','Luggage'],route:['نوع الرحلة','Trip Details'],duration:['مدة التأجير','Duration'],coverage:['تفاصيل الباقة','Package Details'],payment:['طريقة الدفع','Payment Method'],paymentDate:['تاريخ السداد','Payment Date'],notes:['ملاحظات','Notes']};
  const ids=['number','issue','customer','phone','start','time','pickup','destination','vehicle',...extra[d.type].map(x=>x[0]).filter(x=>!['start','time'].includes(x)),'payment','paymentDate','notes'];
@@ -55,7 +55,7 @@ async function renderInvoice(d,link){
   const mask=wc.getImageData(0,0,530,530),p=mask.data;
   for(let i=0;i<p.length;i+=4){const lum=.2126*p[i]+.7152*p[i+1]+.0722*p[i+2];const alpha=Math.max(0,Math.min(1,(lum-38)/115));p[i]=p[i+1]=p[i+2]=40;p[i+3]=Math.round(p[i+3]*alpha);}
   wc.putImageData(mask,0,0);
-  c.save();c.beginPath();c.rect(44,132,912,height-165);c.clip();c.globalAlpha=.035;
+  c.save();c.beginPath();c.rect(44,132,912,height-165);c.clip();c.globalAlpha=.055;
   // Large, pale crest, fitted to the printable sheet rather than a small central mark.
   c.drawImage(wm,45,132,910,height-165);c.restore();
  }
@@ -73,7 +73,7 @@ async function renderInvoice(d,link){
  else if(id==='phone'){c.lineWidth=3.6;c.beginPath();c.moveTo(-6,-7);c.quadraticCurveTo(-7,4,7,7);c.stroke();c.beginPath();c.moveTo(-6,-7);c.lineTo(-3,-3);c.moveTo(7,7);c.lineTo(3,4);c.stroke();}
  else {c.beginPath();c.roundRect(-7,-9,14,18,2);c.stroke();for(const k of [-4,0,4]){c.beginPath();c.moveTo(-4,k);c.lineTo(4,k);c.stroke();}}
  c.restore();}
- let y=rowTop;for(const [i,row] of rowInfo.entries()){const h=rowHeight(row);if(!trip&&d.type!=='subscription'){c.fillStyle=i%2?'#fffdf7':'#fdfaf0';c.fillRect(48,y,904,h-4);}c.strokeStyle='#c9c4aa';c.lineWidth=1;c.beginPath();c.moveTo(48,y+h-2);c.lineTo(952,y+h-2);c.stroke();rowIcon(row.id,938,y+(trip?18:26));text(row.label,921,y+(trip?25:35),trip?20:22,textInk,'right',true);text(row.en,trip?55:72,y+(trip?25:35),trip?18:20,textInk,'left',true);row.value.forEach((v,j)=>{font(bodySize,true);c.fillStyle=bodyInk;c.textAlign='center';c.direction=/[\u0600-\u06ff]/.test(v)?'rtl':'ltr';c.fillText(v,500,y+(trip?25:34)+j*lineStep,bodyWidth);});y+=h;}
+ let y=rowTop;for(const [i,row] of rowInfo.entries()){const h=rowHeight(row);if(!trip&&d.type!=='subscription'){c.fillStyle=i%2?'#fffdf7':'#fdfaf0';c.fillRect(48,y,904,h-4);}c.strokeStyle='#c9c4aa';c.lineWidth=1;c.beginPath();c.moveTo(48,y+h-2);c.lineTo(952,y+h-2);c.stroke();rowIcon(row.id,938,y+(trip?18:26));text(row.label,921,y+(trip?25:35),trip?20:22,textInk,'right',true);text(row.en,trip?55:72,y+(trip?25:35),trip?18:20,secondaryInk,'left',true);row.value.forEach((v,j)=>{font(bodySize,true);c.fillStyle=bodyInk;c.textAlign='center';c.direction=/[\u0600-\u06ff]/.test(v)?'rtl':'ltr';c.fillText(v,500,y+(trip?25:34)+j*lineStep,bodyWidth);});y+=h;}
  const stampY=y+210; y+=trip?6:420;
  // Integrated payment panel, with a soft transition into the bronze seal.
  c.fillStyle=accent;if(trip){c.beginPath();c.roundRect(48,y,904,106,9);c.fill();}else{c.fillRect(48,y,650,146);}
@@ -120,6 +120,9 @@ async function renderInvoice(d,link){
  const dry=Array.from({length:5},()=>({x:25+rnd()*590,y:rnd()<.65?(rnd()<.5?18+rnd()*12:162+rnd()*12):47+rnd()*100,rx:10+rnd()*30,ry:3+rnd()*8,a:.14+rnd()*.27}));
  const dragAngle=rnd()*Math.PI*2,dragX=Math.cos(dragAngle),dragY=Math.sin(dragAngle),dragLen=7+rnd()*7;
  const wet=Array.from({length:5},()=>({x:45+rnd()*550,y:18+rnd()*156,rx:65+rnd()*100,ry:19+rnd()*34,a:.48+rnd()*.40}));
+ // Focus actual ink transfer on the three printed lines, not just the outer frame.
+ const innerWet=trip?[42,87,137].map(y=>({x:125+rnd()*390,y:y+(rnd()-.5)*12,rx:58+rnd()*65,ry:15+rnd()*9,a:.63+rnd()*.30})):[]; 
+ const innerWear=trip?[49,92,140].map(y=>({x:110+rnd()*420,y:y+(rnd()-.5)*16,rx:28+rnd()*47,ry:4+rnd()*8,a:.24+rnd()*.27})):[];
  const im=s.getImageData(0,0,640,192),p=im.data,mask=new Uint8ClampedArray(p);
  const alphaAt=(x,y)=>x>=0&&x<640&&y>=0&&y<192?mask[(y*640+x)*4+3]/255:0;
  for(let yy=0;yy<192;yy++)for(let x=0;x<640;x++){
@@ -131,7 +134,22 @@ async function renderInvoice(d,link){
   // A wet contact patch pulls a little pigment sideways, without a full duplicate outline.
   let load=0;for(const a of wet){const z=((x-a.x)/a.rx)**2+((yy-a.y)/a.ry)**2;if(z<1)load=Math.max(load,a.a*(1-z));}
   let trail=0;if(load>.015){for(let n=1;n<=Math.ceil(dragLen);n++){const a=alphaAt(Math.round(x-dragX*n),Math.round(yy-dragY*n));trail=Math.max(trail,a*load*(1-n/(dragLen+1))*(.60+.40*grain));}}
-  const a=Math.max(solid,trail*(1-base*.35));if(a>0){p[k]=Math.round(31+grain*10);p[k+1]=Math.round(30+grain*9);p[k+2]=Math.round(76+grain*18);p[k+3]=Math.round(255*a);}else p[k+3]=0;
+  let a=Math.max(solid,trail*(1-base*.35));
+  if(trip){
+   let wetness=0,wear=0;
+   for(const q of innerWet){const z=((x-q.x)/q.rx)**2+((yy-q.y)/q.ry)**2;if(z<1)wetness=Math.max(wetness,q.a*(1-z*.65));}
+   for(const q of innerWear){const z=((x-q.x)/q.rx)**2+((yy-q.y)/q.ry)**2;if(z<1)wear=Math.max(wear,q.a*(1-z));}
+   if(wetness>.05){
+    // Asymmetric spread of wet ink from real letter and numeral strokes.
+    let pooled=0,dragged=0;
+    for(let j=-3;j<=3;j++)for(let i=-4;i<=4;i++){const dist=Math.hypot(i*.8,j);if(dist>4.2)continue;pooled=Math.max(pooled,alphaAt(x-i,yy-j)*Math.max(0,1-dist/5));}
+    for(let n=1;n<=17;n++){const kx=Math.round(x-dragX*n),ky=Math.round(yy-dragY*n);dragged=Math.max(dragged,alphaAt(kx,ky)*(1-n/18));}
+    const texture=.73+.27*Math.sin(x*.37+Math.sin(yy*.72)*2);
+    a=Math.max(a,pooled*wetness*.92*texture,dragged*wetness*.80*texture);
+   }
+   if(base>0&&wear>0){const chip=Math.sin(x*.61+yy*.93)+Math.sin(x*.22-yy*1.31);a*=1-wear*(chip>.25?.90:.25);}
+  }
+  if(a>0){p[k]=Math.round(31+grain*10);p[k+1]=Math.round(30+grain*9);p[k+2]=Math.round(76+grain*18);p[k+3]=Math.round(255*a);}else p[k+3]=0;
  }
  s.putImageData(im,0,0);
  // Broken rim contacts and paper-grain pinholes, concentrated rather than globally faded.
