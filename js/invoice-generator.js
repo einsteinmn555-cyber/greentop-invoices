@@ -93,6 +93,73 @@ function qrMatrix(value){
  let k=0;for(let right=n-1;right>=1;right-=2){if(right===6)right=5;for(let vert=0;vert<n;vert++){const y=((right+1)&2)===0?n-1-vert:vert;for(let j=0;j<2;j++){const x=right-j;if(!reserved[y][x])m[y][x]=(code[k++]||0)^((x+y)%2===0?1:0);}}}return m;
 }
 function renderQr(ctx,link,x,y,scale){const m=qrMatrix(link);ctx.fillStyle='#fff';ctx.fillRect(x,y,(m.length+8)*scale,(m.length+8)*scale);ctx.fillStyle='#111';m.forEach((r,j)=>r.forEach((b,i)=>{if(b)ctx.fillRect(x+(i+4)*scale,y+(j+4)*scale,scale,scale);}));}
+// The same Kuwait artwork is printed in three inks. Keep the source aspect ratio.
+const headerInks = Object.freeze({trip:'#F7D28A',subscription:'#D3EDF8',rental:'#FFCEB2'});
+function invoiceImage(src,error) {
+ return new Promise((resolve,reject)=>{
+  const image=new Image();
+  image.onload=()=>resolve(image);
+  image.onerror=()=>reject(Error(error));
+  image.src=src;
+ });
+}
+let skylinePromise;
+function skylineMask(){
+ if(!skylinePromise){
+  skylinePromise=invoiceImage('/assets/kuwait-skyline-v1.webp','تعذّر تحميل لوحة الكويت. أعد المعاينة قبل الإصدار.').then(image=>{
+   // Extract the warm strokes once at native resolution, excluding the charcoal paper.
+   const mask=document.createElement('canvas');
+   mask.width=image.naturalWidth;mask.height=image.naturalHeight;
+   const ctx=mask.getContext('2d',{willReadFrequently:true});
+   ctx.drawImage(image,0,0);
+   const pixels=ctx.getImageData(0,0,mask.width,mask.height),rgba=pixels.data;
+   for(let i=0;i<rgba.length;i+=4){
+    const intensity=(rgba[i]+rgba[i+1])/2;
+    rgba[i+3]=Math.max(0,Math.min(255,(intensity-44)*2.35));
+   }
+   ctx.putImageData(pixels,0,0);
+   return mask;
+  }).catch(err=>{skylinePromise=undefined;throw err;});
+ }
+ return skylinePromise;
+}
+function drawKuwaitHeader(ctx,d,logo,mask,heading,en,accent,markPanel){
+ const compact=d.type==='trip',sub=d.type==='subscription';
+ const ink=headerInks[d.type];
+ const x=compact?48:16,y=compact?48:14,w=1000-x*2,h=compact?122:sub?158:174;
+ ctx.save();
+ ctx.fillStyle=accent;ctx.fillRect(x,y,w,h);
+ if(!compact)markPanel(x,y,w,h,true);
+ const width=compact?294:sub?368:386;
+ const stamp=document.createElement('canvas');
+ stamp.width=2*width;stamp.height=Math.round(stamp.width*mask.height/mask.width);
+ const brush=stamp.getContext('2d');
+ brush.imageSmoothingQuality='high';
+ brush.drawImage(mask,0,0,stamp.width,stamp.height);
+ brush.globalCompositeOperation='source-in';
+ brush.fillStyle=ink;brush.fillRect(0,0,stamp.width,stamp.height);
+ ctx.drawImage(stamp,x+6,y+(h-stamp.height/2)/2+1,width,stamp.height/2);
+ const edge=x+w-15,logoSize=compact?91:100;
+ ctx.drawImage(logo,edge-logoSize,y+1,logoSize,logoSize);
+ const right=edge-logoSize-7,left=x+width+19;
+ function title(s,px,base,size,color,rtl=false){
+  ctx.direction=rtl?'rtl':'ltr';ctx.textAlign='right';
+  ctx.font='bold '+size+'px Arial, sans-serif';ctx.fillStyle=color;
+  ctx.fillText(s,px,y+base,px-left);
+ }
+ title('GreenTop_Rotana',right,compact?36:43,compact?35:39,ink);
+ title(company,right,compact?69:80,compact?24:25,'#F8E8CC',true);
+ ctx.fillStyle=ink;
+ ctx.fillRect(x,y+h-2,w,2);
+ if(compact){
+  title('E.invoice',right,107,30,ink);
+ }else{
+  ctx.globalAlpha=.6;ctx.fillRect(left,y+94,edge-left-14,1);ctx.globalAlpha=1;
+  title(sub?'فاتورة اشتراك شهري / أسبوعي':heading,edge-14,sub?124:132,sub?29:31,'#FFF7EA',true);
+  title(sub?'MONTHLY / WEEKLY SUBSCRIPTION INVOICE':en,edge-14,sub?148:160,sub?19:20,ink);
+ }
+ ctx.restore();
+}
 async function renderInvoice(d,link){
  const [title,en,bg,accent]=types[d.type];const sub=d.type==='subscription',rental=d.type==='rental',fullPage=sub||rental;
  const trip=d.type==='trip'||fullPage,textInk=rental?'#392C32':'#24311f',bodyInk=rental?'#30272D':'#16385F',secondaryInk='#243D30';const canvas=document.createElement('canvas');canvas.width=1000;canvas.height=2400;let c=canvas.getContext('2d');
@@ -112,9 +179,9 @@ async function renderInvoice(d,link){
  const sum=rowInfo.reduce((s,r)=>s+rowHeight(r),0),height=fullPage?1414.5:trip?Math.max(a4Height,rowTop+sum+568):rowTop+sum+860;
  canvas.width=2000;canvas.height=Math.round(height*2);c=canvas.getContext('2d');c.scale(2,2);c.fillStyle=bg;c.fillRect(0,0,1000,height);c.strokeStyle=accent;c.lineWidth=4;if(!trip)c.strokeRect(22,22,956,height-44);
 
- c.fillStyle=accent;if(fullPage)c.fillRect(16,14,968,94);else c.fillRect(36,36,928,trip?94:150);
- const logo=new Image();logo.crossOrigin='anonymous';logo.src='/assets/green-top-logo.webp';await new Promise((res,rej)=>{if(logo.complete&&logo.naturalWidth)return res();logo.onload=res;logo.onerror=()=>rej(Error('تعذّر تحميل شعار الشركة.'));});
- // Use the original crest on both templates. Keep the trip placement and tint unchanged.
+ const [logo,skyline]=await Promise.all([
+  invoiceImage('/assets/green-top-logo.webp','تعذّر تحميل شعار الشركة.'),skylineMask()
+ ]);
  let subscriptionMark;
  function markPanel(x,y,w,h,dark=false,radius=0){
   // Clip in the current panel coordinates, then draw in page coordinates.
@@ -137,31 +204,13 @@ async function renderInvoice(d,link){
    const lc=light.getContext('2d');lc.drawImage(wm,0,0);
    lc.globalCompositeOperation='source-in';lc.fillStyle='#fff';lc.fillRect(0,0,530,530);
    subscriptionMark={ink:wm,light};
-   markPanel(16,14,968,94,true);
-   markPanel(0,108,1000,height-108);
+   markPanel(0,0,1000,height);
   }else{
    c.save();c.beginPath();c.rect(44,132,912,height-165);c.clip();c.globalAlpha=.055;
    c.drawImage(wm,45,132,910,height-165);c.restore();
   }
  }
- if(rental){
-  // Fine gold curves are confined to the empty side of the wine-colored header.
-  c.save();c.beginPath();c.rect(16,14,968,94);c.clip();
-  for(let i=0;i<13;i++){
-   c.beginPath();c.moveTo(8,29+i*7);c.bezierCurveTo(95,174-i*9,174,0+i*7,305,-15+i*2);
-   c.strokeStyle=i===4?'#e9c88e':'rgba(236,203,150,.44)';c.lineWidth=i===4?2:1;c.stroke();
-  }
-  c.restore();
-  c.fillStyle='#bc9057';c.fillRect(16,108,968,3);
-  c.drawImage(logo,870,17,88,88);text('GreenTop_Rotana',846,55,40,'#fff','right',true);text(company,846,91,26,'#fff','right',true);
-  text(title,500,151,34,accent,'center',true);
-  text(en,500,180,20,'#644043','center',true);
-  for(const x of [45,756]){c.fillStyle='#bc9057';c.fillRect(x,144,199,1.7);}
- }else if(sub){
- c.drawImage(logo,870,17,88,88);text('GreenTop_Rotana',846,55,40,'#fff','right',true);text(company,846,91,26,'#fff','right',true);
- text('فاتورة اشتراك شهري / أسبوعي',500,143,32,'#68451c','center',true);
- text('MONTHLY / WEEKLY SUBSCRIPTION INVOICE',500,170,22,'#68451c','center',true);
- }else if(trip){c.drawImage(logo,854,39,88,88);text('GreenTop_Rotana',825,75,39,'#fff','right',true);text(company,825,110,25,'#fff','right',true);text('E.invoice',500,162,36,'#68451c','center',true);}else{c.drawImage(logo,802,43,132,132);text('GreenTop_Rotana',760,91,43,'#fff','right',true);text(company,760,133,24,'#fff','right',true);text('E.invoice',500,258,59,'#68451c','center',true);}
+ drawKuwaitHeader(c,d,logo,skyline,title,en,accent,markPanel);
  // Compact vector pictograms are embedded in every template, independent of emoji font support.
  function rowIcon(id,x,y){c.save();c.translate(x,y);c.lineJoin='round';c.lineCap='round';c.lineWidth=1.7;c.strokeStyle=accent;c.fillStyle=accent;
  if(id==='pickup'||id==='destination'){c.fillStyle=id==='pickup'?'#c6443d':'#367b50';c.beginPath();c.moveTo(0,11);c.bezierCurveTo(-4,4,-9,-1,-9,-6);c.arc(0,-6,9,Math.PI,0);c.bezierCurveTo(9,-1,4,4,0,11);c.fill();c.fillStyle='#fff';c.beginPath();c.arc(0,-6,3.1,0,Math.PI*2);c.fill();}

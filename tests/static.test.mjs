@@ -214,7 +214,7 @@ test('subscription layout preserves common stamp, verification and policy with t
 test('subscription watermark follows page coordinates even inside scaled panels', async () => {
   const source = await read('js/invoice-generator.js')
   assert.match(source, /c\.clip\(\);\s*c\.setTransform\(2,0,0,2,0,0\)/)
-  assert.match(source, /markPanel\(16,14,968,94,true\)/)
+  assert.match(source, /markPanel\(x,y,w,h,true\)/)
   assert.match(source, /markPanel\(28,pos,944,h-2\)/)
   assert.match(source, /markPanel\(30,pos\+3,940,h-6,false,11\)/)
   assert.match(source, /if\(sub\)markPanel\(28,y,944,106,true,9\)/)
@@ -275,4 +275,29 @@ test('rentals validate titles, agreed amount and payment independently of rental
   assert.equal(validate(rental).paid,0)
   assert.throws(()=>validate({...rental,status:'paid'}))
   assert.equal(validate({...rental,status:'partial',paid:10,paymentDate:rental.issue}).paid,10)
+})
+
+test('all three invoices render the same local Kuwait illustration with distinct header inks', async () => {
+  const {runInNewContext} = await import('node:vm')
+  const {createCanvas,loadImage} = await import('@napi-rs/canvas')
+  const artwork = await readFile(new URL('../dist/assets/kuwait-skyline-v1.webp',import.meta.url))
+  const mask = await loadImage(artwork)
+  assert.ok(mask.width > 1600 && mask.width / mask.height > 2.3)
+  const src = await read('js/invoice-generator.js')
+  const testWindow = {}
+  runInNewContext(src.replace('window.GreenTopInvoiceGenerator=', 'window.inspectHeader={drawKuwaitHeader,headerInks};window.GreenTopInvoiceGenerator='), {
+    window:testWindow,document:{createElement:()=>createCanvas(2,2)}
+  })
+  const {drawKuwaitHeader,headerInks}=testWindow.inspectHeader
+  assert.match(src,/drawKuwaitHeader\(c,d,logo,skyline,title,en,accent,markPanel\)/)
+  assert.equal(new Set(Object.values(headerInks)).size,3)
+  for(const [type,top] of [['trip',175],['subscription',177],['rental',196]]){
+    const canvas=createCanvas(1000,220)
+    const ctx=canvas.getContext('2d')
+    drawKuwaitHeader(ctx,{type},createCanvas(1,1),mask,'title','en','#202020',()=>{})
+    const area=ctx.getImageData(64,54,240,100).data
+    const rgb=headerInks[type].slice(1).match(/../g).map(v=>parseInt(v,16))
+    assert.ok(area.some((v,i)=>i%4===0 && v===rgb[0] && area[i+1]===rgb[1] && area[i+2]===rgb[2]))
+    assert.ok(ctx.getImageData(0,top,1000,220-top).data.every(v=>v===0))
+  }
 })
