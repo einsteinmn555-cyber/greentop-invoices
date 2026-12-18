@@ -221,3 +221,18 @@ test('subscription watermark follows page coordinates even inside scaled panels'
   assert.match(source, /markPanel\(28,y\+116,944,124,false,10\)/)
   assert.match(source, /if\(sub\)markPanel\(48,y\+375,904,36,false,9\)/)
 })
+
+test('subscription export keeps a single portrait A4 page', async () => {
+  const { runInNewContext } = await import('node:vm')
+  const window = {}
+  const source = await read('js/invoice-generator.js')
+  runInNewContext(source, { window, atob, TextEncoder, File })
+  assert.match(source, /if\(scale<\.58\)throw Error\('المحتوى أطول من مساحة صفحة واحدة/)
+  assert.match(source, /page\.dataset\.paper='a4'/)
+  // Test the PDF page structure independently of device-specific canvas rendering.
+  const stub = {width:2000, height:2829, dataset:{paper:'a4'}, toDataURL:()=> 'data:image/jpeg;base64,/9j/2Q=='}
+  const pdf = await window.GreenTopInvoiceGenerator.pdfFromCanvas(stub,'preview').text()
+  assert.equal((pdf.match(/\/Type \/Page\b/g)||[]).length,1)
+  assert.match(pdf,/\/Count 1\b/)
+  assert.match(pdf,/\/MediaBox \[0 0 595\.28 841\.89\]/)
+})
