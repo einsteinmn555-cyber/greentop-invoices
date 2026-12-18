@@ -301,3 +301,28 @@ test('all three invoices render the same local Kuwait illustration with distinct
     assert.ok(ctx.getImageData(0,top,1000,220-top).data.every(v=>v===0))
   }
 })
+
+test('the subscription title keeps its approved bronze and centered position below the skyline', async () => {
+  const {runInNewContext}=await import('node:vm')
+  const source=await read('js/invoice-generator.js')
+  const window={}
+  const calls=[]
+  const ctx={
+    save(){},restore(){},drawImage(){},fillRect(){},
+    fillText(value,x,y){calls.push({value,x,y,ink:this.fillStyle,align:this.textAlign})}
+  }
+  const document={createElement:()=>({getContext:()=>({...ctx})})}
+  runInNewContext(source.replace('window.GreenTopInvoiceGenerator=', 'window.testHeader={drawKuwaitHeader,subscriptionPalette};window.GreenTopInvoiceGenerator='),{window,document})
+  const {drawKuwaitHeader,subscriptionPalette}=window.testHeader
+  drawKuwaitHeader(ctx,{type:'subscription'},{},{width:1944,height:810},'','','#294956',()=>{})
+  assert.deepEqual(calls.slice(-2),[
+    {value:'فاتورة اشتراك شهري / أسبوعي',x:500,y:143,ink:'#68451c',align:'center'},
+    {value:'MONTHLY / WEEKLY SUBSCRIPTION INVOICE',x:500,y:170,ink:'#68451c',align:'center'}
+  ])
+  const brightness = hex => {
+    const [r,g,b]=hex.slice(1).match(/../g).map(v=>parseInt(v,16))
+    return 0.2126*r + 0.7152*g + 0.0722*b
+  }
+  assert.ok(brightness(subscriptionPalette.light)-brightness(subscriptionPalette.deep)>32)
+  assert.match(source,/i%2\?subscriptionPalette\.light:subscriptionPalette\.deep/)
+})

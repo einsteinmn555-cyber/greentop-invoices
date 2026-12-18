@@ -94,6 +94,10 @@ function qrMatrix(value){
 }
 function renderQr(ctx,link,x,y,scale){const m=qrMatrix(link);ctx.fillStyle='#fff';ctx.fillRect(x,y,(m.length+8)*scale,(m.length+8)*scale);ctx.fillStyle='#111';m.forEach((r,j)=>r.forEach((b,i)=>{if(b)ctx.fillRect(x+(i+4)*scale,y+(j+4)*scale,scale,scale);}));}
 // The same Kuwait artwork is printed in three inks. Keep the source aspect ratio.
+// Subscription title stays centered below the skyline, in the approved bronze.
+const subscriptionPalette=Object.freeze({
+ title:'#68451c',deep:'#ADC6D5',light:'#E1EDF4',route:'#C6DCE8',rule:'#829FAF'
+});
 const headerInks = Object.freeze({trip:'#F7D28A',subscription:'#D3EDF8',rental:'#FFCEB2'});
 function invoiceImage(src,error) {
  return new Promise((resolve,reject)=>{
@@ -126,11 +130,11 @@ function skylineMask(){
 function drawKuwaitHeader(ctx,d,logo,mask,heading,en,accent,markPanel){
  const compact=d.type==='trip',sub=d.type==='subscription';
  const ink=headerInks[d.type];
- const x=compact?48:16,y=compact?48:14,w=1000-x*2,h=compact?122:sub?158:174;
+ const x=compact?48:16,y=compact?48:14,w=1000-x*2,h=compact?122:sub?96:174;
  ctx.save();
  ctx.fillStyle=accent;ctx.fillRect(x,y,w,h);
  if(!compact)markPanel(x,y,w,h,true);
- const width=compact?294:sub?368:386;
+ const width=compact?294:sub?240:386;
  const stamp=document.createElement('canvas');
  stamp.width=2*width;stamp.height=Math.round(stamp.width*mask.height/mask.width);
  const brush=stamp.getContext('2d');
@@ -147,16 +151,22 @@ function drawKuwaitHeader(ctx,d,logo,mask,heading,en,accent,markPanel){
   ctx.font='bold '+size+'px Arial, sans-serif';ctx.fillStyle=color;
   ctx.fillText(s,px,y+base,px-left);
  }
- title('GreenTop_Rotana',right,compact?36:43,compact?35:39,ink);
+ title('GreenTop_Rotana',right,compact?36:43,compact?35:39,sub?'#F8E8CC':ink);
  title(company,right,compact?69:80,compact?24:25,'#F8E8CC',true);
  ctx.fillStyle=ink;
  ctx.fillRect(x,y+h-2,w,2);
  if(compact){
   title('E.invoice',right,107,30,ink);
+ }else if(sub){
+  ctx.textAlign='center';ctx.fillStyle=subscriptionPalette.title;
+  ctx.direction='rtl';ctx.font='bold 32px Arial, sans-serif';
+  ctx.fillText('فاتورة اشتراك شهري / أسبوعي',500,143);
+  ctx.direction='ltr';ctx.font='bold 22px Arial, sans-serif';
+  ctx.fillText('MONTHLY / WEEKLY SUBSCRIPTION INVOICE',500,170);
  }else{
   ctx.globalAlpha=.6;ctx.fillRect(left,y+94,edge-left-14,1);ctx.globalAlpha=1;
-  title(sub?'فاتورة اشتراك شهري / أسبوعي':heading,edge-14,sub?124:132,sub?29:31,'#FFF7EA',true);
-  title(sub?'MONTHLY / WEEKLY SUBSCRIPTION INVOICE':en,edge-14,sub?148:160,sub?19:20,ink);
+  title(heading,edge-14,132,31,'#FFF7EA',true);
+  title(en,edge-14,160,20,ink);
  }
  ctx.restore();
 }
@@ -330,18 +340,18 @@ async function renderInvoice(d,link){
   let pos=0;
   for(const [i,r] of rows.entries()){
    const h=r.h+pad;
-   c.fillStyle=i%2?'#f6f4ec':'#eaf3f5';c.fillRect(28,pos,944,h-2);
+   c.fillStyle=i%2?subscriptionPalette.light:subscriptionPalette.deep;c.fillRect(28,pos,944,h-2);
    markPanel(28,pos,944,h-2);
-   c.strokeStyle='#afbfbd';c.lineWidth=1;c.strokeRect(28,pos+h-2,944,1);
+   c.strokeStyle=subscriptionPalette.rule;c.lineWidth=1;c.strokeRect(28,pos+h-2,944,1);
    if(r.id==='route'){
-    c.fillStyle='#dce9e8';c.beginPath();c.roundRect(30,pos+3,940,h-6,11);c.fill();c.stroke();
+    c.fillStyle=subscriptionPalette.route;c.beginPath();c.roundRect(30,pos+3,940,h-6,11);c.fill();c.stroke();
     markPanel(30,pos+3,940,h-6,false,11);
     text('مسار الاشتراك',951,pos+29,25,accent,'right',true);
     text('Subscription Route',48,pos+29,24,accent,'left',true);
     dayLines.forEach((v,j)=>text(v,500,pos+53+j*28,23,bodyInk,'center',true));
     let sy=pos+routeHeader+pad/2;
     route.forEach(({ar,en,times,h},k)=>{
-     if(k){c.strokeStyle='#afbfbd';c.beginPath();c.moveTo(49,sy);c.lineTo(950,sy);c.stroke();}
+     if(k){c.strokeStyle=subscriptionPalette.rule;c.beginPath();c.moveTo(49,sy);c.lineTo(950,sy);c.stroke();}
      rowIcon(k===0?'pickup':'destination',950,sy+18);
      ar.forEach((v,j)=>text(v,929,sy+25+j*28,23,bodyInk,'right',true));
      en.forEach((v,j)=>text(v,50,sy+25+j*28,23,bodyInk,'left',true));
