@@ -68,7 +68,16 @@ async function renderInvoice(d,link){
  if(d.type==='rental'){c.setLineDash([10,10]);c.strokeRect(35,35,930,height-70);c.setLineDash([]);}
  c.fillStyle=accent;if(sub)c.fillRect(16,14,968,94);else c.fillRect(36,36,928,trip?94:150);
  const logo=new Image();logo.crossOrigin='anonymous';logo.src='/assets/green-top-logo.webp';await new Promise((res,rej)=>{if(logo.complete&&logo.naturalWidth)return res();logo.onload=res;logo.onerror=()=>rej(Error('تعذّر تحميل شعار الشركة.'));});
- // Trip watermark: monochrome foreground from the original logo, behind all text.
+ // Use the original crest on both templates. Keep the trip placement and tint unchanged.
+ let subscriptionMark;
+ function markPanel(x,y,w,h,dark=false,radius=0){
+  // Clip in the current panel coordinates, then draw in page coordinates.
+  // This keeps the crest aligned across compressed rows, the fee and the footer.
+  c.save();c.beginPath();c.roundRect(x,y,w,h,radius);c.clip();
+  c.setTransform(2,0,0,2,0,0);c.globalAlpha=dark ? .085 : .11;
+  c.drawImage(dark?subscriptionMark.light:subscriptionMark.ink,15,12,970,height-24);
+  c.restore();
+ }
  if(trip){
   let rowY=rowTop;for(const [i,row] of rowInfo.entries()){const rh=rowHeight(row);c.fillStyle=i%2?'#fffdf7':'#fdfaf0';c.fillRect(48,rowY,904,rh-4);rowY+=rh;}
   const wm=document.createElement('canvas');wm.width=530;wm.height=530;
@@ -77,9 +86,17 @@ async function renderInvoice(d,link){
   const mask=wc.getImageData(0,0,530,530),p=mask.data;
   for(let i=0;i<p.length;i+=4){const lum=.2126*p[i]+.7152*p[i+1]+.0722*p[i+2];const alpha=Math.max(0,Math.min(1,(lum-38)/115));p[i]=p[i+1]=p[i+2]=40;p[i+3]=Math.round(p[i+3]*alpha);}
   wc.putImageData(mask,0,0);
-  c.save();c.beginPath();c.rect(44,132,912,height-165);c.clip();c.globalAlpha=.055;
-  // Large, pale crest, fitted to the printable sheet rather than a small central mark.
-  c.drawImage(wm,45,132,910,height-165);c.restore();
+  if(sub){
+   const light=document.createElement('canvas');light.width=light.height=530;
+   const lc=light.getContext('2d');lc.drawImage(wm,0,0);
+   lc.globalCompositeOperation='source-in';lc.fillStyle='#fff';lc.fillRect(0,0,530,530);
+   subscriptionMark={ink:wm,light};
+   markPanel(16,14,968,94,true);
+   markPanel(0,108,1000,height-108);
+  }else{
+   c.save();c.beginPath();c.rect(44,132,912,height-165);c.clip();c.globalAlpha=.055;
+   c.drawImage(wm,45,132,910,height-165);c.restore();
+  }
  }
  if(sub){
  c.drawImage(logo,870,17,88,88);text('GreenTop_Rotana',846,55,40,'#fff','right',true);text(company,846,91,26,'#fff','right',true);
@@ -134,10 +151,12 @@ async function renderInvoice(d,link){
   let pos=0;
   for(const [i,r] of rows.entries()){
    const h=r.h+pad;
-   c.fillStyle=i%2?'#faf6ebcd':'#edf5f7bc';c.fillRect(28,pos,944,h-2);
+   c.fillStyle=i%2?'#f6f4ec':'#eaf3f5';c.fillRect(28,pos,944,h-2);
+   markPanel(28,pos,944,h-2);
    c.strokeStyle='#afbfbd';c.lineWidth=1;c.strokeRect(28,pos+h-2,944,1);
    if(r.id==='route'){
     c.fillStyle='#dce9e8';c.beginPath();c.roundRect(30,pos+3,940,h-6,11);c.fill();c.stroke();
+    markPanel(30,pos+3,940,h-6,false,11);
     text('مسار الاشتراك',951,pos+29,25,accent,'right',true);
     text('Subscription Route',48,pos+29,24,accent,'left',true);
     dayLines.forEach((v,j)=>text(v,500,pos+53+j*28,23,bodyInk,'center',true));
@@ -171,6 +190,7 @@ for(const [i,row] of rowInfo.entries()){const h=rowHeight(row);if(!trip&&d.type!
   const transition=c.createLinearGradient(680,y,812,y);transition.addColorStop(0,accent);transition.addColorStop(.38,accent);transition.addColorStop(.78,bg);transition.addColorStop(1,bg);
   c.fillStyle=transition;c.beginPath();c.moveTo(680,y);c.lineTo(750,y);c.bezierCurveTo(786,y,812,y+24,812,y+73);c.bezierCurveTo(812,y+122,786,y+146,750,y+146);c.lineTo(680,y+146);c.closePath();c.fill();
  }else if(!trip){c.fillStyle=accent;c.fillRect(680,y,58,146);}
+ if(sub)markPanel(28,y,944,106,true,9);
  if(sub){text('قيمة الاشتراك',945,y+57,23,'#F1D8AA','right',true);text('Subscription Fee',45,y+57,20,'#F1D8AA','left',true);text(money(d.amount),415,y+64,Math.min(46,320*46/c.measureText(money(d.amount)).width*20/46),'#F1D8AA','center',true);}else if(trip){text('السعر بعد الخصم',930,y+57,23,'#F1D8AA','right',true);text('Discounted Price',70,y+57,22,'#F1D8AA','left',true);text(money(d.amount),382,y+64,50,'#F1D8AA','center',true);}
  else{text('المبلغ الإجمالي',710,y+38,25,'#fff');text('Total Amount',75,y+38,22,'#fff','left',true);text(money(d.amount),393,y+89,46,'#fff','center',true);}if(d.status==='partial'){text('Remaining / المتبقي: '+money(d.amount-d.paid),393,y+(trip?94:126),21,trip?'#F1D8AA':'#fff','center',true);}else if(d.status==='unpaid'){text('Unpaid / غير مدفوعة',393,y+(trip?94:126),21,trip?'#F1D8AA':'#fff','center',true);}
  if(d.status==='paid'){
@@ -191,6 +211,7 @@ for(const [i,row] of rowInfo.entries()){const h=rowHeight(row);if(!trip&&d.type!
  }else{text(statuses[d.status],trip?704:850,y+(trip?43:67),19,trip?'#fff':accent,'center',true);text(d.status==='partial'?'PARTIALLY PAID':'UNPAID',trip?704:850,y+(trip?66:94),14,trip?'#fff':accent,'center',true);}
  if(sub){
  c.fillStyle='#f8eed9';c.strokeStyle='#af9367';c.lineWidth=1.4;c.beginPath();c.roundRect(28,y+116,944,124,10);c.fill();c.stroke();
+ markPanel(28,y+116,944,124,false,10);
  text('سياسة الاشتراك',945,y+143,23,'#68451c','right',true);
  const policy='نظرًا لالتزامنا بتخصيص السيارة وحجز مواعيدها للعميل طوال مدة الاشتراك، تُسدَّد قيمة الاشتراك كاملة دون استرداد أو ترحيل عند عدم استخدامه للخدمة، ويُعَدُّ سداد الفاتورة موافقة من العميل على سياسة الاشتراك.';
  lines(policy,906,20,true).forEach((v,i)=>text(v,500,y+171+i*27,20,'#493b28','center',true));
@@ -276,6 +297,7 @@ for(const [i,row] of rowInfo.entries()){const h=rowHeight(row);if(!trip&&d.type!
   text('GreenTop_Rotana',500,y+339,35,textInk,'center',true);
   text('ترخيص رقم : 2024/24966  |  سجل تجاري : 509275',500,y+365,23,textInk,'center',true);
   c.fillStyle='#e4e9ce';c.beginPath();c.roundRect(48,y+375,904,36,9);c.fill();
+  if(sub)markPanel(48,y+375,904,36,false,9);
   c.save();c.direction='rtl';font(20,true);c.fillStyle=textInk;c.textAlign='center';c.fillText(sub?'يرجى تقييم الخدمة من خلال رابط التقييم الموجود في بوابة الفواتير.':'يرجى تقييم الرحلة بعد انتهائها من خلال رابط التقييم الموجود في بوابة الفواتير.',500,y+401,865);c.restore();
  }
  // All trip pages have the same A4 aspect ratio and edge-to-edge paper color.

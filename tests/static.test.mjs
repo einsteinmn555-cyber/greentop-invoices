@@ -210,3 +210,14 @@ test('subscription layout preserves common stamp, verification and policy with t
   assert.match(source,/Verify Invoice/)
   assert.match(source,/#0033A0/)
 })
+
+test('subscription watermark follows page coordinates even inside scaled panels', async () => {
+  const source = await read('js/invoice-generator.js')
+  assert.match(source, /c\.clip\(\);\s*c\.setTransform\(2,0,0,2,0,0\)/)
+  assert.match(source, /markPanel\(16,14,968,94,true\)/)
+  assert.match(source, /markPanel\(28,pos,944,h-2\)/)
+  assert.match(source, /markPanel\(30,pos\+3,940,h-6,false,11\)/)
+  assert.match(source, /if\(sub\)markPanel\(28,y,944,106,true,9\)/)
+  assert.match(source, /markPanel\(28,y\+116,944,124,false,10\)/)
+  assert.match(source, /if\(sub\)markPanel\(48,y\+375,904,36,false,9\)/)
+})
