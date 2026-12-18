@@ -145,3 +145,68 @@ test('Cloudflare build publishes invoice and customer-review pages only', async 
   await access(new URL('../dist/review/index.html', import.meta.url))
   await access(new URL('../dist/reviews-admin/index.html', import.meta.url))
 })
+
+test('subscription invoices use English names and explicit or automatic titles', async () => {
+  const { runInNewContext } = await import('node:vm')
+  const window = {}
+  runInNewContext(await read('js/invoice-generator.js'), { window })
+  const validate = window.GreenTopInvoiceGenerator.validate
+  const base = {
+    type:'subscription', number:'TEST-001', issue:'2026-12-18', customer:'Example Person',
+    customerGender:'male', pickup:'Pickup', destination:'Destination', pickupTime:'4:00 PM',
+    destinationTime:'10:00 PM', subscriptionKind:'weekly', start:'2026-12-20',
+    end:'2026-12-24', days:'من الأحد إلى الخميس', amount:'25', status:'unpaid'
+  }
+  assert.equal(validate(base).customer,'Mr. Example Person')
+  assert.equal(validate({...base, customerGender:'female'}).customer,'Ms. Example Person')
+  for (const title of ['Eng.', 'Dr.', 'D.', 'Mrs.', 'Ms.', 'Mr.', 'Prof.']) {
+    assert.equal(validate({...base, customer:title+' Example Person', customerGender:''}).customer,title+' Example Person')
+  }
+  assert.equal(validate({...base, customer:'اسم تجريبي\nExample Person'}).customer,'Mr. Example Person')
+  assert.throws(()=>validate({...base, customer:'اسم تجريبي'}),/باللغة الإنجليزية/)
+  assert.throws(()=>validate({...base, customerGender:''}),/حدد رجلًا أو امرأة/)
+  assert.throws(()=>validate({...base, subscriptionKind:''}),/نوع الاشتراك/)
+  assert.throws(()=>validate({...base, pickupTime:''}),/التوقيت/)
+  assert.equal(validate({...base, subscriptionKind:'monthly', end:'2027-01-19'}).subscriptionKind,'monthly')
+})
+
+test('portal policy is hidden only for confirmed subscriptions and raw notes stay private', async () => {
+  const { runInNewContext } = await import('node:vm')
+  const states = [false,false]
+  let boot
+  const window = { addEventListener: (_event,cb)=>{boot=cb} }
+  const document = {
+    getElementById:()=>null,
+    querySelectorAll:(selector)=>{
+      assert.equal(selector,'[data-invoice-policy]')
+      return states.map((_value,index)=>({classList:{toggle:(name,value)=>{
+        assert.equal(name,'hidden');states[index]=value
+      }}}))
+    }
+  }
+  // Capture the class without invoking its network-initializing constructor.
+  const source = (await read('js/customer-portal.js')).replace('window.customerPortal = new CustomerPortal();','window.CustomerPortal = CustomerPortal;')
+  runInNewContext(source,{window,document})
+  boot()
+  const apply = window.CustomerPortal.prototype.applyInvoiceType
+  apply('subscription'); assert.deepEqual(states,[true,true])
+  for (const type of ['trip','rental',null,undefined]) {
+    apply(type);assert.deepEqual(states,[false,false])
+  }
+  const html = await read('index.html')
+  assert.equal((html.match(/data-invoice-policy/g)||[]).length,2)
+  const edge = await read('supabase/functions/get-invoice-url/index.ts')
+  assert.match(edge,/invoice\.notes === 'قالب subscription' \? 'subscription'/)
+  assert.doesNotMatch(edge,/notes:\s*invoice\.notes/)
+})
+
+test('subscription layout preserves common stamp, verification and policy with times in route and vehicle notice', async () => {
+  const source = await read('js/invoice-generator.js')
+  assert.match(source,/add\('subscriptionKind','نوع الاشتراك'/)
+  assert.doesNotMatch(source,/add\('days','أيام التوصيل'|add\('schedule','مواعيد التوصيل'/)
+  assert.match(source,/rowIcon\('time',365/)
+  assert.match(source,/قد تتبدل السيارة أو الكابتن عند الأمور العارضة أو الطارئة فقط\./)
+  assert.match(source,/سياسة الاشتراك/)
+  assert.match(source,/Verify Invoice/)
+  assert.match(source,/#0033A0/)
+})

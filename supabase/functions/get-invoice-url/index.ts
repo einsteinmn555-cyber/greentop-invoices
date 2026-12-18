@@ -62,7 +62,7 @@ Deno.serve(async (request) => {
 
     let invoiceQuery = adminClient
       .from('invoices')
-      .select('invoice_number, file_path')
+      .select('invoice_number, file_path, notes')
       .eq('is_enabled', true)
 
     invoiceQuery = hasValidShortCode
@@ -93,6 +93,10 @@ Deno.serve(async (request) => {
     return json({
       url: signedData.signedUrl,
       invoice_number: invoice.invoice_number,
+      invoice_type: invoice.notes === 'قالب subscription' ? 'subscription'
+        : invoice.notes === 'قالب trip' ? 'trip'
+        : invoice.notes === 'قالب rental' ? 'rental'
+        : null,
       expires_in: 600,
     })
   } catch (error) {

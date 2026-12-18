@@ -104,10 +104,19 @@
         }
 
         this.invoiceData = data;
+        this.applyInvoiceType(data.invoice_type);
         this.urlCreatedAt = Date.now();
       } finally {
         window.clearTimeout(timeoutId);
       }
+    }
+
+    // Only server-confirmed subscriptions hide the trip policy. Other invoices retain the existing policy.
+    applyInvoiceType(type) {
+      const subscription = type === 'subscription';
+      document.querySelectorAll('[data-invoice-policy]').forEach(link => {
+        link.classList.toggle('hidden', subscription);
+      });
     }
 
     showInvoiceReady() {
