@@ -236,3 +236,43 @@ test('subscription export keeps a single portrait A4 page', async () => {
   assert.match(pdf,/\/Count 1\b/)
   assert.match(pdf,/\/MediaBox \[0 0 595\.28 841\.89\]/)
 })
+
+test('chauffeured rental schedules are independent of the local device clock', async () => {
+  const {runInNewContext} = await import('node:vm')
+  const window = {}
+  runInNewContext(await read('js/invoice-generator.js'), {window})
+  const {rentalSchedule} = window.GreenTopInvoiceGenerator
+  const hours = {rentalKind:'hourly',start:'2026-12-31',time:'23:45',duration:'1.5'}
+  const finish = rentalSchedule(hours)
+  assert.equal(finish.end,'2027-01-01')
+  assert.equal(finish.endTime,'01:15')
+  assert.equal(finish.count,1.5)
+  for (const duration of ['0','-1','NaN','0.001']) assert.throws(()=>rentalSchedule({...hours,duration}))
+  assert.throws(()=>rentalSchedule({...hours,time:'24:00'}))
+  assert.throws(()=>rentalSchedule({...hours,start:'2026-02-29'}))
+  const days = {rentalKind:'daily',start:'2028-02-28',end:'2028-03-01'}
+  assert.equal(rentalSchedule(days).count,3)
+  assert.equal(rentalSchedule({...days,end:days.start}).count,1)
+  assert.throws(()=>rentalSchedule({...days,end:'2028-02-27'}))
+  assert.throws(()=>rentalSchedule({...days,time:'15:00'}))
+  assert.throws(()=>rentalSchedule({...days,time:'15:00',endTime:'10:00'}))
+  assert.throws(()=>rentalSchedule({...days,rentalKind:''}))
+})
+
+test('rentals validate titles, agreed amount and payment independently of rental length', async () => {
+  const {runInNewContext} = await import('node:vm')
+  const window = {}
+  runInNewContext(await read('js/invoice-generator.js'), {window})
+  const {validate} = window.GreenTopInvoiceGenerator
+  const rental = {type:'rental',rentalKind:'daily',number:'DEMO',issue:'2026-12-18',
+    customer:'Example',customerGender:'female',phone:'00000000',pickup:'A',destination:'B',
+    start:'2026-12-20',end:'2026-12-22',amount:'60',status:'unpaid'}
+  assert.equal(validate(rental).customer,'Ms. Example')
+  assert.equal(validate({...rental,customerGender:'male'}).customer,'Mr. Example')
+  assert.equal(validate({...rental,customer:'Eng. Example'}).customer,'Eng. Example')
+  assert.throws(()=>validate({...rental,customer:'تجربة'}))
+  assert.equal(validate(rental).amount,60)
+  assert.equal(validate(rental).paid,0)
+  assert.throws(()=>validate({...rental,status:'paid'}))
+  assert.equal(validate({...rental,status:'partial',paid:10,paymentDate:rental.issue}).paid,10)
+})
