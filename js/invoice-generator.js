@@ -114,7 +114,7 @@ async function renderInvoice(d,link){
  const rnd=()=>{seed=(seed+0x6D2B79F5)>>>0;let t=seed;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;};
  const angle=-(.24+rnd()*.16),dx=(rnd()*2-1)*72,dy=(rnd()*2-1)*12,opacity=.98+rnd()*.02;
  const ink=s.createLinearGradient(rnd()*640,0,rnd()*640,192);
- ink.addColorStop(0,trip?'#242f67':'#242450');ink.addColorStop(.43,trip?'#283775':'#25265e');ink.addColorStop(1,trip?'#344480':'#303064');
+ ink.addColorStop(0,trip?'#0033A0':'#242450');ink.addColorStop(.43,trip?'#0033A0':'#25265e');ink.addColorStop(1,trip?'#0033A0':'#303064');
  s.strokeStyle=ink;s.fillStyle=ink;s.lineJoin='round';s.lineCap='round';
  // Slight irregularities in the rubber rim instead of a geometric distressed pattern.
  function rim(x0,y0,x1,y1,w){s.lineWidth=w;s.beginPath();s.moveTo(x0,y0);for(let x=x0+9;x<x1;x+=9)s.lineTo(x,y0+(rnd()-.5)*1.6);s.lineTo(x1,y0);for(let yy=y0+8;yy<y1;yy+=8)s.lineTo(x1+(rnd()-.5)*1.7,yy);s.lineTo(x1,y1);for(let x=x1-9;x>x0;x-=9)s.lineTo(x,y1+(rnd()-.5)*1.6);s.lineTo(x0,y1);for(let yy=y1-8;yy>y0;yy-=8)s.lineTo(x0+(rnd()-.5)*1.6,yy);s.closePath();s.stroke();}
@@ -156,13 +156,13 @@ async function renderInvoice(d,link){
    }
    if(base>0&&wear>0){const chip=Math.sin(x*.61+yy*.93)+Math.sin(x*.22-yy*1.31);a*=1-wear*(chip>.25?.90:.25);}
   }
-  if(a>0){p[k]=Math.round((trip?29:31)+grain*10);p[k+1]=Math.round((trip?38:30)+grain*9);p[k+2]=Math.round((trip?91:76)+grain*18);p[k+3]=Math.round(255*(trip?Math.min(1,a*1.19):a));}else p[k+3]=0;
+  if(a>0){p[k]=Math.round(trip?grain*4:31+grain*10);p[k+1]=Math.round(trip?51+grain*7:30+grain*9);p[k+2]=Math.round(trip?160+grain*12:76+grain*18);p[k+3]=Math.round(255*(trip?Math.min(1,a*1.19):a));}else p[k+3]=0;
  }
  s.putImageData(im,0,0);
  // Broken rim contacts and paper-grain pinholes, concentrated rather than globally faded.
  s.globalCompositeOperation='destination-out';
  for(const a of dry){const count=15+Math.floor(rnd()*18);for(let n=0;n<count;n++){const x=a.x+(rnd()-.5)*a.rx*2,yy=a.y+(rnd()-.5)*a.ry*2;s.globalAlpha=.27+rnd()*.42;s.beginPath();s.ellipse(x,yy,.65+rnd()*2.3,.35+rnd()*1.1,rnd()*Math.PI,0,Math.PI*2);s.fill();}}
- s.globalCompositeOperation='source-over';s.fillStyle=trip?'#263569':'#242454';
+ s.globalCompositeOperation='source-over';s.fillStyle=trip?'#0033A0':'#242454';
  // A few local ink deposits and short uneven smears along different edges.
  const marks=4+Math.floor(rnd()*3);
  for(let m=0;m<marks;m++){
