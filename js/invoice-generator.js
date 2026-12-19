@@ -271,6 +271,53 @@ function drawKuwaitHeader(ctx,d,logo,mask,heading,en,accent,markPanel){
  }
  ctx.restore();
 }
+// Approved v6: lime paid seal, royal burgundy incomplete seal with crimson neon halo.
+const paymentSealPalettes=Object.freeze({
+ paid:Object.freeze({glow:'#36D43B',outer:'#BDFF53',edge:'#74E62E',face1:'#E2FF89',face2:'#7BEA3F',ink:'#12351D',rim:'#336F1D'}),
+ incomplete:Object.freeze({glow:'#FF001E',neon:'#FF1832',light:'#FFD0B1',edge:'#9C152B',face1:'#760D29',face2:'#390616',ink:'#FFF0DD',line:'#FFC7A5',depth:'#4D061C'})
+});
+function drawPaymentSeal(c,x,y,status,scale=1){
+ const paid=status==='paid';
+ if(!paid&&!['unpaid','partial'].includes(status))return;
+ const p=paid?paymentSealPalettes.paid:paymentSealPalettes.incomplete;
+ c.save();c.translate(x,y);c.scale(scale,scale);
+ if(paid){
+  // Preserve the approved green seal, with a crisp dark-green face and outer glow.
+  const halo=c.createRadialGradient(0,0,48,0,0,78);
+  halo.addColorStop(0,p.glow+'D9');halo.addColorStop(.58,p.glow+'85');halo.addColorStop(.79,p.glow+'3A');halo.addColorStop(1,p.glow+'00');
+  c.fillStyle=halo;c.beginPath();c.arc(0,0,78,0,Math.PI*2);c.fill();
+  c.beginPath();
+  for(let i=0;i<=512;i++){const a=i/512*Math.PI*2,r=63+2*Math.cos(30*a),px=Math.cos(a)*r,py=Math.sin(a)*r;i?c.lineTo(px,py):c.moveTo(px,py);}
+  c.closePath();c.fillStyle=p.edge;c.fill();c.strokeStyle=p.outer;c.lineWidth=1.6;c.stroke();
+  const face=c.createLinearGradient(0,-54,0,54);face.addColorStop(0,p.face1);face.addColorStop(1,p.face2);
+  c.fillStyle=face;c.beginPath();c.arc(0,0,55,0,Math.PI*2);c.fill();
+  c.strokeStyle=p.rim;c.lineWidth=2.2;c.stroke();c.strokeStyle=p.outer;c.lineWidth=1.2;c.beginPath();c.arc(0,0,50,0,Math.PI*2);c.stroke();
+ }else{
+  // Royal burgundy coin silhouette (option 2) with option 4's double crimson outer bloom.
+  const halo=c.createRadialGradient(0,0,39,0,0,96);
+  halo.addColorStop(0,p.glow+'FF');halo.addColorStop(.42,p.glow+'E8');halo.addColorStop(.62,p.glow+'92');halo.addColorStop(.79,p.glow+'40');halo.addColorStop(1,p.glow+'00');
+  c.fillStyle=halo;c.beginPath();c.arc(0,0,96,0,Math.PI*2);c.fill();
+  const halo2=c.createRadialGradient(0,0,52,0,0,80);
+  halo2.addColorStop(0,p.neon+'99');halo2.addColorStop(.65,p.neon+'8A');halo2.addColorStop(1,p.neon+'00');
+  c.fillStyle=halo2;c.beginPath();c.arc(0,0,80,0,Math.PI*2);c.fill();
+  c.beginPath();
+  for(let i=0;i<=720;i++){const a=i/720*Math.PI*2,r=62.5+1.6*Math.cos(54*a),px=Math.cos(a)*r,py=Math.sin(a)*r;i?c.lineTo(px,py):c.moveTo(px,py);}
+  c.closePath();const edge=c.createLinearGradient(0,-65,0,65);edge.addColorStop(0,p.light);edge.addColorStop(.18,p.neon);edge.addColorStop(.65,p.edge);edge.addColorStop(1,p.neon);c.fillStyle=edge;c.fill();c.strokeStyle=p.light;c.lineWidth=1.45;c.stroke();
+  const ring=(r,color,width)=>{c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.strokeStyle=color;c.lineWidth=width;c.stroke();};
+  ring(58,p.depth,2.3);
+  const face=c.createLinearGradient(0,-54.5,0,54.5);face.addColorStop(0,p.face1);face.addColorStop(1,p.face2);
+  c.fillStyle=face;c.beginPath();c.arc(0,0,54.5,0,Math.PI*2);c.fill();ring(53.7,p.line,1.8);ring(49.8,p.line,.65);
+  for(let i=0;i<48;i++){const a=i*Math.PI/24;c.beginPath();c.moveTo(Math.cos(a)*59.1,Math.sin(a)*59.1);c.lineTo(Math.cos(a)*61.2,Math.sin(a)*61.2);c.strokeStyle=p.light+'C0';c.lineWidth=.8;c.stroke();}
+ }
+ // Lettering stays in English and never receives blur; actual status is bilingual beside the seal.
+ c.strokeStyle=p.ink;c.fillStyle=p.ink;c.lineCap='round';c.lineJoin='round';c.lineWidth=5.5;
+ if(paid){c.beginPath();c.moveTo(-14,-30);c.lineTo(-4,-20);c.lineTo(17,-42);c.stroke();}
+ else{c.beginPath();c.moveTo(0,-42);c.lineTo(0,-25);c.stroke();c.beginPath();c.arc(0,-18,2.8,0,Math.PI*2);c.fill();}
+ c.textAlign='center';c.direction='ltr';
+ if(paid){c.font='bold 22px Arial, sans-serif';c.fillText('PAID IN',0,7,85);c.font='bold 25px Arial, sans-serif';c.fillText('FULL',0,31,80);}
+ else{c.font='bold 20px Arial, sans-serif';c.fillText('NOT PAID',0,7,89);c.font='bold 22px Arial, sans-serif';c.fillText('IN FULL',0,31,80);}
+ c.restore();
+}
 async function renderInvoice(d,link){
  const notice=cashNotice(d),noticeSpace=notice?100:0;
  const [title,en,bg,accent]=types[d.type];const sub=d.type==='subscription',rental=d.type==='rental',fullPage=sub||rental;
@@ -501,28 +548,20 @@ for(const [i,row] of rowInfo.entries()){const h=rowHeight(row);if(!trip&&d.type!
  if(fmt(d.amount)){
  if(rental){
   const amount=money(d.amount);font(48,true);
-  const amountSize=Math.min(48,355*48/c.measureText(amount).width);
-  text('قيمة التأجير',945,y+60,25,'#F8E4BC','right',true);
+  const amountSize=Math.min(48,320*48/c.measureText(amount).width);
+  text('قيمة التأجير',945,y+(d.status?33:60),25,'#F8E4BC','right',true);
   text('Rental Fee',48,y+60,24,'#F8E4BC','left',true);
   text(amount,407,y+(d.status==='partial'?54:66),amountSize,'#F8E4BC','center',true);
- }else if(sub){text('قيمة الاشتراك',945,y+57,23,'#F1D8AA','right',true);text('Subscription Fee',45,y+57,20,'#F1D8AA','left',true);text(money(d.amount),415,y+64,Math.min(46,320*46/c.measureText(money(d.amount)).width*20/46),'#F1D8AA','center',true);}else if(trip){text('المبلغ الإجمالي',930,y+57,23,'#F1D8AA','right',true);text('Total Amount',70,y+57,22,'#F1D8AA','left',true);text(money(d.amount),382,y+64,50,'#F1D8AA','center',true);}
- else{text('المبلغ الإجمالي',710,y+38,25,'#fff');text('Total Amount',75,y+38,22,'#fff','left',true);text(money(d.amount),393,y+89,46,'#fff','center',true);}}if(d.status==='partial'&&fmt(d.amount)&&fmt(d.paid)){text(rental?'المتبقي  /  Remaining   '+money(d.amount-d.paid):'Remaining / المتبقي: '+money(d.amount-d.paid),rental?407:393,y+(trip?94:126),rental?19:21,trip?'#F1D8AA':'#fff','center',true);}
- if(d.status==='paid'){
-  // Fixed clean bronze payment seal. No date, stars, or duplicated wording.
-  c.save();c.translate(trip?704:818,y+(trip?53:73));if(trip)c.scale(.70,.70);
-  if(trip){const halo=c.createRadialGradient(0,0,64,0,0,85);halo.addColorStop(0,'#f9e8b7');halo.addColorStop(.5,'#b48c43');halo.addColorStop(1,'rgba(180,140,67,0)');c.fillStyle=halo;c.beginPath();c.arc(0,0,85,0,Math.PI*2);c.fill();c.fillStyle='#fff7e3';c.beginPath();c.arc(0,0,66,0,Math.PI*2);c.fill();}
-  const bronze=c.createLinearGradient(-55,-72,55,72);bronze.addColorStop(0,'#88500e');bronze.addColorStop(.27,'#b77a24');bronze.addColorStop(.53,'#71400c');bronze.addColorStop(.78,'#a86c1d');bronze.addColorStop(1,'#78430b');
-  c.fillStyle=bronze;c.beginPath();
-  for(let i=0;i<=512;i++){const a=i/512*Math.PI*2,r=70+2.5*Math.cos(30*a);const px=Math.cos(a)*r,py=Math.sin(a)*r;i?c.lineTo(px,py):c.moveTo(px,py);}c.closePath();
-  c.moveTo(64,0);c.arc(0,0,64,0,Math.PI*2,true);c.fill('evenodd');
-  c.strokeStyle=bronze;c.lineWidth=2.8;c.beginPath();c.arc(0,0,59,0,Math.PI*2);c.stroke();
-  c.lineWidth=1.1;c.beginPath();c.arc(0,0,54,0,Math.PI*2);c.stroke();
-  c.lineCap='round';c.lineJoin='round';c.lineWidth=6.4;c.beginPath();c.moveTo(-12,-33);c.lineTo(-3,-24);c.lineTo(17,-44);c.stroke();
-  c.fillStyle='#75400d';c.textAlign='center';c.direction='ltr';c.font='bold 21px Georgia, serif';c.fillText('PAID IN',0,2);c.font='bold 27px Georgia, serif';c.fillText('FULL',0,26);
-  c.fillStyle=bronze;c.beginPath();c.moveTo(-33,39);c.bezierCurveTo(-6,25,10,45,34,33);c.bezierCurveTo(9,51,-11,33,-33,39);c.fill();
-  c.beginPath();c.moveTo(-22,45);c.bezierCurveTo(-2,36,10,48,23,44);c.bezierCurveTo(9,51,-3,43,-22,45);c.fill();
-  c.restore();
- }else if(fmt(d.status)){text(statuses[d.status],trip?704:850,y+(trip?43:67),19,trip?'#fff':accent,'center',true);text(d.status==='partial'?'PARTIALLY PAID':'UNPAID',trip?704:850,y+(trip?66:94),14,trip?'#fff':accent,'center',true);}
+ }else if(sub){text('قيمة الاشتراك',945,y+(d.status?33:57),23,'#F1D8AA','right',true);text('Subscription Fee',45,y+57,20,'#F1D8AA','left',true);text(money(d.amount),415,y+64,Math.min(46,320*46/c.measureText(money(d.amount)).width*20/46),'#F1D8AA','center',true);}else if(trip){text('المبلغ الإجمالي',930,y+(d.status?33:57),23,'#F1D8AA','right',true);text('Total Amount',70,y+57,22,'#F1D8AA','left',true);font(46,true);text(money(d.amount),420,y+64,Math.min(46,320*46/c.measureText(money(d.amount)).width),'#F1D8AA','center',true);}
+ else{text('المبلغ الإجمالي',710,y+38,25,'#fff');text('Total Amount',75,y+38,22,'#fff','left',true);text(money(d.amount),393,y+89,46,'#fff','center',true);}}if(d.status==='partial'&&fmt(d.amount)&&fmt(d.paid)){text('Remaining: '+money(d.amount-d.paid)+'  |  '+String.fromCharCode(8295)+'المتبقي'+String.fromCharCode(8297),rental?407:393,y+(trip?94:126),rental?19:21,trip?'#F1D8AA':'#fff','center',true);}
+ if(['paid','partial','unpaid'].includes(d.status)){
+  // Confine the luminous halo to the payment panel: it cannot mask a data row or cash notice.
+  c.save();c.beginPath();c.roundRect(fullPage?28:48,y,fullPage?944:904,trip?106:146,9);c.clip();
+  drawPaymentSeal(c,trip?704:818,y+(trip?53:73),d.status,trip?.79:1);c.restore();
+  const sx=trip?939:945;
+  text(statuses[d.status],sx,y+(trip?61:67),20,'#F8E8CC','right',true);
+  text(d.status==='paid'?'PAID IN FULL':d.status==='partial'?'PARTIALLY PAID':'UNPAID',sx,y+(trip?82:94),14,'#F8E8CC','right',true);
+ }
  }
  if(notice){
   const x=fullPage?28:48,w=fullPage?944:904,top=y+112;
@@ -746,5 +785,5 @@ function mount(admin){
  }else say(err.message||'تعذّر إصدار الفاتورة.');}finally{busy=false;btn.disabled=false;$('gen-edit').disabled=false;}});
  fields();loadDrafts();
 }
-window.GreenTopInvoiceGenerator=Object.freeze({mount,validate,qrMatrix,renderInvoice,pdfFromCanvas,rentalSchedule,calculatedTotal,invoiceFields,cashNotice,isCash,clockValue,field});
+window.GreenTopInvoiceGenerator=Object.freeze({mount,validate,qrMatrix,renderInvoice,pdfFromCanvas,rentalSchedule,calculatedTotal,invoiceFields,cashNotice,isCash,clockValue,field,drawPaymentSeal,paymentSealPalettes});
 })();

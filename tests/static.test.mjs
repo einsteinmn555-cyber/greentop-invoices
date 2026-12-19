@@ -401,7 +401,7 @@ test('printed fields are conditional in all three templates, including entered z
     rendered.length=0
     const page=await renderInvoice(validate({type,number:'MINIMAL'}),'https://www.greentaxikw.com')
     assert.equal(page.width,2000);assert.equal(page.height,2829)
-    for(const label of ['Customer','Client No.','Payment Date','Vehicle','Pickup Point','Subscription Period','Subscription Route','Rental Fee','Subscription Fee','Total Amount','UNPAID','PAID IN','undefined','NaN K.D'])assert.ok(!rendered.includes(label),type+' unexpectedly printed '+label)
+    for(const label of ['Customer','Client No.','Payment Date','Vehicle','Pickup Point','Subscription Period','Subscription Route','Rental Fee','Subscription Fee','Total Amount','UNPAID','PAID IN','NOT PAID','IN FULL','undefined','NaN K.D'])assert.ok(!rendered.includes(label),type+' unexpectedly printed '+label)
   }
   for(const data of [
     {type:'rental',rentalKind:'daily',quantity:3,unitPrice:20},
@@ -427,6 +427,8 @@ test('printed fields are conditional in all three templates, including entered z
       assert.equal(rendered.filter(v=>v===welcome).length,status==='paid'?0:1)
       assert.equal(rendered.includes('PAID IN'),status==='paid')
       assert.equal(rendered.includes('FULL'),status==='paid')
+      assert.equal(rendered.includes('NOT PAID'),status!=='paid')
+      assert.equal(rendered.includes('IN FULL'),status!=='paid')
       assert.equal(rendered.includes('PARTIALLY PAID'),status==='partial')
       assert.equal(rendered.includes('UNPAID'),status==='unpaid')
       assert.equal(rendered.some(v=>v.includes('بسداد باقي قيمة الخدمة نقدًا')),status==='partial')
@@ -532,4 +534,36 @@ test('database persists all reserved numbers and protects monotonic issuance and
  assert.match(admin,/rpc\('find_invoice_by_number'/)
  assert.match(admin,/generation !== this.searchGeneration/)
  assert.match(admin,/range\(offset, offset \+ 499\)/)
+})
+
+test('approved luminous payment seals use English lettering, contrasting palettes and no stamp without status', async () => {
+ const {runInNewContext}=await import('node:vm'),window={}
+ runInNewContext(await read('js/invoice-generator.js'),{window})
+ const {drawPaymentSeal,paymentSealPalettes}=window.GreenTopInvoiceGenerator
+ const rendered=[],gradients=[];
+ const context=new Proxy({},{
+  get(target,key){
+   if(key==='fillText')return v=>rendered.push(v)
+   if(key==='createRadialGradient')return (...args)=>{gradients.push(args);return {addColorStop(){}}}
+   if(key==='createLinearGradient')return ()=>({addColorStop(){}})
+   return target[key]||(()=>{})
+  }
+ })
+ drawPaymentSeal(context,0,0,'');assert.deepEqual(rendered,[]);assert.deepEqual(gradients,[])
+ drawPaymentSeal(context,0,0,'paid');assert.deepEqual(rendered,['PAID IN','FULL']);assert.equal(gradients[0][5],78)
+ for(const status of ['partial','unpaid']){
+  rendered.length=0;gradients.length=0
+  drawPaymentSeal(context,0,0,status)
+  assert.deepEqual(rendered,['NOT PAID','IN FULL'])
+  assert.equal(gradients[0][5],96);assert.equal(gradients[1][5],80)
+ }
+ assert.equal(paymentSealPalettes.incomplete.face1,'#760D29')
+ assert.equal(paymentSealPalettes.incomplete.face2,'#390616')
+ assert.equal(paymentSealPalettes.incomplete.glow,'#FF001E')
+ assert.equal(paymentSealPalettes.paid.glow,'#36D43B')
+ const lum=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).reduce((sum,x,i)=>sum+[.2126,.7152,.0722][i]*(x<=.04045?x/12.92:((x+.055)/1.055)**2.4),0)
+ for(const palette of Object.values(paymentSealPalettes))for(const surface of [palette.face1,palette.face2]){
+  const a=lum(palette.ink),b=lum(surface)
+  assert.ok((Math.max(a,b)+.05)/(Math.min(a,b)+.05)>4.5)
+ }
 })
