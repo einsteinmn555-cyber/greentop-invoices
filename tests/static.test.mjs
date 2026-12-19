@@ -214,7 +214,7 @@ test('subscription layout preserves common stamp, verification and policy with t
 test('subscription watermark follows page coordinates even inside scaled panels', async () => {
   const source = await read('js/invoice-generator.js')
   assert.match(source, /c\.clip\(\);\s*c\.setTransform\(2,0,0,2,0,0\)/)
-  assert.match(source, /markPanel\(16,14,968,94,true\)/)
+  assert.match(source, /markPanel\(x,y,w,h,true\)/)
   assert.match(source, /markPanel\(28,pos,944,h-2\)/)
   assert.match(source, /markPanel\(30,pos\+3,940,h-6,false,11\)/)
   assert.match(source, /if\(sub\)markPanel\(28,y,944,106,true,9\)/)
@@ -235,4 +235,100 @@ test('subscription export keeps a single portrait A4 page', async () => {
   assert.equal((pdf.match(/\/Type \/Page\b/g)||[]).length,1)
   assert.match(pdf,/\/Count 1\b/)
   assert.match(pdf,/\/MediaBox \[0 0 595\.28 841\.89\]/)
+})
+
+test('chauffeured rental schedules are independent of the local device clock', async () => {
+  const {runInNewContext} = await import('node:vm')
+  const window = {}
+  runInNewContext(await read('js/invoice-generator.js'), {window})
+  const {rentalSchedule} = window.GreenTopInvoiceGenerator
+  const hours = {rentalKind:'hourly',start:'2026-12-31',time:'23:45',duration:'1.5'}
+  const finish = rentalSchedule(hours)
+  assert.equal(finish.end,'2027-01-01')
+  assert.equal(finish.endTime,'01:15')
+  assert.equal(finish.count,1.5)
+  for (const duration of ['0','-1','NaN','0.001']) assert.throws(()=>rentalSchedule({...hours,duration}))
+  assert.throws(()=>rentalSchedule({...hours,time:'24:00'}))
+  assert.throws(()=>rentalSchedule({...hours,start:'2026-02-29'}))
+  const days = {rentalKind:'daily',start:'2028-02-28',end:'2028-03-01'}
+  assert.equal(rentalSchedule(days).count,3)
+  assert.equal(rentalSchedule({...days,end:days.start}).count,1)
+  assert.throws(()=>rentalSchedule({...days,end:'2028-02-27'}))
+  assert.throws(()=>rentalSchedule({...days,time:'15:00'}))
+  assert.throws(()=>rentalSchedule({...days,time:'15:00',endTime:'10:00'}))
+  assert.throws(()=>rentalSchedule({...days,rentalKind:''}))
+})
+
+test('rentals validate titles, agreed amount and payment independently of rental length', async () => {
+  const {runInNewContext} = await import('node:vm')
+  const window = {}
+  runInNewContext(await read('js/invoice-generator.js'), {window})
+  const {validate} = window.GreenTopInvoiceGenerator
+  const rental = {type:'rental',rentalKind:'daily',number:'DEMO',issue:'2026-12-18',
+    customer:'Example',customerGender:'female',phone:'00000000',pickup:'A',destination:'B',
+    start:'2026-12-20',end:'2026-12-22',amount:'60',status:'unpaid'}
+  assert.equal(validate(rental).customer,'Ms. Example')
+  assert.equal(validate({...rental,customerGender:'male'}).customer,'Mr. Example')
+  assert.equal(validate({...rental,customer:'Eng. Example'}).customer,'Eng. Example')
+  assert.throws(()=>validate({...rental,customer:'تجربة'}))
+  assert.equal(validate(rental).amount,60)
+  assert.equal(validate(rental).paid,0)
+  assert.throws(()=>validate({...rental,status:'paid'}))
+  assert.equal(validate({...rental,status:'partial',paid:10,paymentDate:rental.issue}).paid,10)
+})
+
+test('all three invoices render the same local Kuwait illustration with distinct header inks', async () => {
+  const {runInNewContext} = await import('node:vm')
+  const {createCanvas,loadImage} = await import('@napi-rs/canvas')
+  const artwork = await readFile(new URL('../dist/assets/kuwait-skyline-v1.webp',import.meta.url))
+  const mask = await loadImage(artwork)
+  assert.ok(mask.width > 1600 && mask.width / mask.height > 2.3)
+  const src = await read('js/invoice-generator.js')
+  const testWindow = {}
+  runInNewContext(src.replace('window.GreenTopInvoiceGenerator=', 'window.inspectHeader={drawKuwaitHeader,headerInks};window.GreenTopInvoiceGenerator='), {
+    window:testWindow,document:{createElement:()=>createCanvas(2,2)}
+  })
+  const {drawKuwaitHeader,headerInks}=testWindow.inspectHeader
+  assert.match(src,/drawKuwaitHeader\(c,d,logo,skyline,title,en,accent,markPanel\)/)
+  assert.equal(new Set(Object.values(headerInks)).size,3)
+  for(const [type,top] of [['trip',175],['subscription',177],['rental',196]]){
+    const canvas=createCanvas(1000,220)
+    const ctx=canvas.getContext('2d')
+    drawKuwaitHeader(ctx,{type},createCanvas(1,1),mask,'title','en','#202020',()=>{})
+    const area=ctx.getImageData(64,54,240,100).data
+    const rgb=headerInks[type].slice(1).match(/../g).map(v=>parseInt(v,16))
+    assert.ok(area.some((v,i)=>i%4===0 && v===rgb[0] && area[i+1]===rgb[1] && area[i+2]===rgb[2]))
+    assert.ok(ctx.getImageData(0,top,1000,220-top).data.every(v=>v===0))
+  }
+})
+
+test('the subscription title keeps its approved bronze and centered position below the skyline', async () => {
+  const {runInNewContext}=await import('node:vm')
+  const source=await read('js/invoice-generator.js')
+  const window={}
+  const calls=[]
+  const ctx={
+    save(){},restore(){},drawImage(){},fillRect(){},
+    fillText(value,x,y){calls.push({value,x,y,ink:this.fillStyle,align:this.textAlign})}
+  }
+  const document={createElement:()=>({getContext:()=>({...ctx})})}
+  runInNewContext(source.replace('window.GreenTopInvoiceGenerator=', 'window.testHeader={drawSubscriptionHeader,subscriptionPalette};window.GreenTopInvoiceGenerator='),{window,document})
+  const {drawSubscriptionHeader,subscriptionPalette}=window.testHeader
+  drawSubscriptionHeader(ctx,{},{width:1944,height:810},'#294956',()=>{})
+  assert.deepEqual(calls.slice(-2),[
+    {value:'فاتورة اشتراك شهري / أسبوعي',x:500,y:143,ink:'#68451c',align:'center'},
+    {value:'MONTHLY / WEEKLY SUBSCRIPTION INVOICE',x:500,y:170,ink:'#68451c',align:'center'}
+  ])
+  assert.equal(subscriptionPalette.skyline,'#F6C574')
+  assert.deepEqual([subscriptionPalette.deep,subscriptionPalette.light,subscriptionPalette.route,subscriptionPalette.rule],['#ADC6D5','#E1EDF4','#C6DCE8','#829FAF'])
+  assert.match(source,/drawSkyline\(ctx,mask,x,y,240,h,subscriptionPalette.skyline\)/)
+  const {createHash}=await import('node:crypto')
+  const asset=await readFile(new URL('../dist/assets/kuwait-skyline-v1.webp',import.meta.url))
+  assert.equal(createHash('sha256').update(asset).digest('hex'),'663f28170d382a55386c277bc5fa77ad732dbcadcf189b4291ff9ff06695655d')
+  const brightness = hex => {
+    const [r,g,b]=hex.slice(1).match(/../g).map(v=>parseInt(v,16))
+    return 0.2126*r + 0.7152*g + 0.0722*b
+  }
+  assert.ok(brightness(subscriptionPalette.light)-brightness(subscriptionPalette.deep)>32)
+  assert.match(source,/i%2\?subscriptionPalette\.light:subscriptionPalette\.deep/)
 })
