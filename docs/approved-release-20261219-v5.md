@@ -1,6 +1,0 @@
-# Approved release v5: Invoice identification
-- The circular bronze PAID IN FULL seal is strictly limited to the fully-paid status for all services. Partial/unpaid display only their corresponding status (and the approved cash notice if applicable).
-- New electronic invoice numbers are reserved by the database; the generator field is read-only and imported draft numbers are ignored. Global serial starts above the largest preexisting GT serial, then rises by a random 7–83 per reservation without resetting daily. If two tabs try to issue out of order, the older number cannot be issued; the user reviews a new number. Unused reservations and deleted numbers are not reused.
-- Legacy PDFs keep their original printed references; the manual PDF upload still asks for that printed reference. The database guards all issued identifiers against edits and normalized duplicates.
-- Exact server-side search supports old/new full numbers, optional #, whitespace, Arabic numerals and case. A numeric search must never fallback to a different invoice. Name search remains available. Lists load in pages; disabled customer links can still be previewed privately by the administrator.
-- Existing customer links, files and printed numbers are preserved. No change to A4 designs or cash notice.
