@@ -146,7 +146,7 @@ test('Cloudflare build publishes invoice and customer-review pages only', async 
   await access(new URL('../dist/reviews-admin/index.html', import.meta.url))
 })
 
-test('subscription invoices use English names and explicit or automatic titles', async () => {
+test('subscription invoices accept optional names, titles and schedules', async () => {
   const { runInNewContext } = await import('node:vm')
   const window = {}
   runInNewContext(await read('js/invoice-generator.js'), { window })
@@ -162,11 +162,11 @@ test('subscription invoices use English names and explicit or automatic titles',
   for (const title of ['Eng.', 'Dr.', 'D.', 'Mrs.', 'Ms.', 'Mr.', 'Prof.']) {
     assert.equal(validate({...base, customer:title+' Example Person', customerGender:''}).customer,title+' Example Person')
   }
-  assert.equal(validate({...base, customer:'اسم تجريبي\nExample Person'}).customer,'Mr. Example Person')
-  assert.throws(()=>validate({...base, customer:'اسم تجريبي'}),/باللغة الإنجليزية/)
-  assert.throws(()=>validate({...base, customerGender:''}),/حدد رجلًا أو امرأة/)
-  assert.throws(()=>validate({...base, subscriptionKind:''}),/نوع الاشتراك/)
-  assert.throws(()=>validate({...base, pickupTime:''}),/التوقيت/)
+  assert.equal(validate({...base, customer:'اسم تجريبي\nExample Person'}).customer,'Mr. اسم تجريبي\nExample Person')
+  assert.equal(validate({...base, customer:'اسم تجريبي',customerGender:''}).customer,'اسم تجريبي')
+  assert.equal(validate({...base, customerGender:''}).customer,'Example Person')
+  assert.equal(validate({...base, subscriptionKind:''}).subscriptionKind,'')
+  assert.equal(validate({...base, pickupTime:''}).pickupTime,'')
   assert.equal(validate({...base, subscriptionKind:'monthly', end:'2027-01-19'}).subscriptionKind,'monthly')
 })
 
@@ -254,9 +254,9 @@ test('chauffeured rental schedules are independent of the local device clock', a
   assert.equal(rentalSchedule(days).count,3)
   assert.equal(rentalSchedule({...days,end:days.start}).count,1)
   assert.throws(()=>rentalSchedule({...days,end:'2028-02-27'}))
-  assert.throws(()=>rentalSchedule({...days,time:'15:00'}))
-  assert.throws(()=>rentalSchedule({...days,time:'15:00',endTime:'10:00'}))
-  assert.throws(()=>rentalSchedule({...days,rentalKind:''}))
+  assert.equal(rentalSchedule({...days,time:'15:00'}).count,3)
+  assert.equal(rentalSchedule({...days,time:'15:00',endTime:'10:00'}).endTime,'10:00')
+  assert.equal(rentalSchedule({...days,rentalKind:''}).count,'')
 })
 
 test('rentals validate titles, agreed amount and payment independently of rental length', async () => {
@@ -270,10 +270,10 @@ test('rentals validate titles, agreed amount and payment independently of rental
   assert.equal(validate(rental).customer,'Ms. Example')
   assert.equal(validate({...rental,customerGender:'male'}).customer,'Mr. Example')
   assert.equal(validate({...rental,customer:'Eng. Example'}).customer,'Eng. Example')
-  assert.throws(()=>validate({...rental,customer:'تجربة'}))
+  assert.equal(validate({...rental,customer:'تجربة',customerGender:''}).customer,'تجربة')
   assert.equal(validate(rental).amount,60)
   assert.equal(validate(rental).paid,0)
-  assert.throws(()=>validate({...rental,status:'paid'}))
+  assert.equal(validate({...rental,status:'paid'}).paid,60)
   assert.equal(validate({...rental,status:'partial',paid:10,paymentDate:rental.issue}).paid,10)
 })
 
@@ -314,10 +314,10 @@ test('the subscription title keeps its approved bronze and centered position bel
   const document={createElement:()=>({getContext:()=>({...ctx})})}
   runInNewContext(source.replace('window.GreenTopInvoiceGenerator=', 'window.testHeader={drawSubscriptionHeader,subscriptionPalette};window.GreenTopInvoiceGenerator='),{window,document})
   const {drawSubscriptionHeader,subscriptionPalette}=window.testHeader
-  drawSubscriptionHeader(ctx,{},{width:1944,height:810},'#294956',()=>{})
+  drawSubscriptionHeader(ctx,{},{width:1944,height:810},'#294956',()=>{},'monthly')
   assert.deepEqual(calls.slice(-2),[
-    {value:'فاتورة اشتراك شهري / أسبوعي',x:500,y:143,ink:'#68451c',align:'center'},
-    {value:'MONTHLY / WEEKLY SUBSCRIPTION INVOICE',x:500,y:170,ink:'#68451c',align:'center'}
+    {value:'فاتورة اشتراك شهري',x:500,y:143,ink:'#68451c',align:'center'},
+    {value:'MONTHLY SUBSCRIPTION INVOICE',x:500,y:170,ink:'#68451c',align:'center'}
   ])
   assert.equal(subscriptionPalette.skyline,'#F6C574')
   assert.deepEqual([subscriptionPalette.deep,subscriptionPalette.light,subscriptionPalette.route,subscriptionPalette.rule],['#ADC6D5','#E1EDF4','#C6DCE8','#829FAF'])
@@ -397,6 +397,64 @@ test('printed fields are conditional in all three templates, including entered z
       assert.ok(rendered.includes('9:00 PM'))
     }
   }
-  assert.throws(()=>validate({...examples[0][0],children:0}),/إجمالي الركاب/)
-  assert.throws(()=>validate({...examples[1][0],paymentDate:'2026-12-19'}),/غير مدفوعة/)
+  for(const type of ['rental','subscription','trip']){
+    rendered.length=0
+    const page=await renderInvoice(validate({type,number:'MINIMAL'}),'https://www.greentaxikw.com')
+    assert.equal(page.width,2000);assert.equal(page.height,2829)
+    for(const label of ['Customer','Client No.','Payment Date','Vehicle','Pickup Point','Subscription Period','Subscription Route','Rental Fee','Subscription Fee','Total Amount','UNPAID','PAID IN','undefined','NaN K.D'])assert.ok(!rendered.includes(label),type+' unexpectedly printed '+label)
+  }
+  for(const data of [
+    {type:'rental',rentalKind:'daily',quantity:3,unitPrice:20},
+    {type:'rental',rentalKind:'hourly',duration:3,unitPrice:20},
+    {type:'subscription',subscriptionKind:'monthly',quantity:3,unitPrice:20},
+    {type:'subscription',subscriptionKind:'weekly',quantity:3,unitPrice:20},
+    {type:'trip',quantity:3,unitPrice:20,time:'10:00',children:0}
+  ]){
+    rendered.length=0
+    await renderInvoice(validate({...data,number:'PRICE-ONLY'}),'https://www.greentaxikw.com')
+    assert.ok(rendered.includes('60.000 K.D'))
+    assert.ok(rendered.includes('20.000 K.D'))
+    assert.ok(!rendered.includes('undefined'))
+    assert.ok(!rendered.includes('NaN K.D'))
+  }
+  assert.equal(validate({...examples[0][0],children:0}).children,0)
+  assert.equal(validate({...examples[1][0],paymentDate:'2026-12-19'}).paymentDate,undefined)
+})
+
+test('service-specific fields and pricing never require unrelated data', async () => {
+ const {runInNewContext}=await import('node:vm'),window={}
+ runInNewContext(await read('js/invoice-generator.js'),{window})
+ const {validate,invoiceFields,calculatedTotal}=window.GreenTopInvoiceGenerator
+ const ids=(type,mode)=>invoiceFields(type,mode).map(f=>f[0])
+ assert.ok(!ids('rental','').includes('duration'))
+ assert.ok(!ids('rental','daily').includes('duration'))
+ assert.ok(!ids('rental','hourly').includes('end'))
+ assert.ok(!ids('subscription','').includes('unitPrice'))
+ for(const [type,mode] of [['trip',''],['subscription','weekly'],['subscription','monthly'],['rental','hourly'],['rental','daily']]){
+  assert.deepEqual(invoiceFields(type,mode).filter(f=>f[3]===true).map(f=>f[0]).join(','),'number')
+  const result=validate({type,number:'TEST'})
+  assert.equal(result.amount,'');assert.ok(!result.status);assert.ok(!result.customer)
+ }
+ const cases=[
+  [{type:'rental',rentalKind:'hourly',duration:2.5,unitPrice:4.125},10.313],
+  [{type:'rental',rentalKind:'daily',quantity:3,unitPrice:20},60],
+  [{type:'rental',rentalKind:'daily',start:'2028-02-28',end:'2028-03-01',unitPrice:20},60],
+  [{type:'subscription',subscriptionKind:'weekly',quantity:4,unitPrice:20},80],
+  [{type:'subscription',subscriptionKind:'monthly',quantity:2,unitPrice:80},160],
+  [{type:'trip',quantity:3,unitPrice:5},15],
+  [{type:'trip',quantity:2,unitPrice:0},0]
+ ]
+ for(const [data,price] of cases){
+  assert.equal(Number(calculatedTotal(data)),price)
+  assert.equal(validate({number:'TEST',...data}).amount,price)
+  assert.equal(validate({number:'TEST',...data,amount:7,amountManual:true}).amount,7)
+  assert.equal(validate({number:'TEST',...data,amount:'',amountManual:true}).amount,'')
+ }
+ assert.equal(calculatedTotal({type:'subscription',subscriptionKind:'monthly',unitPrice:80}),'')
+ assert.equal(validate({type:'rental',number:'TEST',rentalKind:'daily',duration:2}).duration,undefined)
+ assert.equal(validate({type:'rental',number:'TEST',rentalKind:'hourly',quantity:4,end:'2026-12-20'}).end,undefined)
+ assert.equal(validate({type:'trip',number:'TEST',status:'paid'}).amount,'')
+ assert.equal(validate({type:'subscription',number:'TEST',customer:'Example',status:'partial'}).paid,'')
+ assert.throws(()=>validate({type:'trip',number:'TEST',amount:-1}))
+ assert.throws(()=>validate({type:'trip',number:'TEST',passengers:1,children:2}))
 })

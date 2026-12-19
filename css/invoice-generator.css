@@ -11,3 +11,6 @@
 @media(max-width:650px){#gen-fields{grid-template-columns:1fr}.generator-body{padding:14px}}
 
 .generator-body textarea{box-sizing:border-box;width:100%;min-height:86px;border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;line-height:1.5;color:var(--text);background:#fff;resize:vertical;}
+
+#gen-fields .field[hidden]{display:none!important;}
+#gen-calc-hint{overflow-wrap:anywhere;}
