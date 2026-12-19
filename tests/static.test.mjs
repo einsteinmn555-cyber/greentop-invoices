@@ -425,6 +425,10 @@ test('printed fields are conditional in all three templates, including entered z
       const page=await renderInvoice(validate({...sample,status,payment:'نقدًا / Cash',paid:10}),'https://www.greentaxikw.com')
       assert.equal(page.width,2000);assert.equal(page.height,2829)
       assert.equal(rendered.filter(v=>v===welcome).length,status==='paid'?0:1)
+      assert.equal(rendered.includes('PAID IN'),status==='paid')
+      assert.equal(rendered.includes('FULL'),status==='paid')
+      assert.equal(rendered.includes('PARTIALLY PAID'),status==='partial')
+      assert.equal(rendered.includes('UNPAID'),status==='unpaid')
       assert.equal(rendered.some(v=>v.includes('بسداد باقي قيمة الخدمة نقدًا')),status==='partial')
       assert.equal(rendered.some(v=>v.includes('بسداد قيمة الخدمة نقدًا')),status==='unpaid')
     }
@@ -500,4 +504,32 @@ test('approved cash text and picker availability are protected across every serv
  for(const v of ['','بطاقة','Cashless','Cash / Card','not cash'])assert.equal(isCash(v),false,v)
  for(const [input,output] of [['2:43 PM','14:43'],['٢:٤٣ م','14:43'],['12:00 AM','00:00'],['07:30','07:30'],['24:00',''],['exception','']])assert.equal(clockValue(input),output)
  assert.equal(validate({type:'rental',number:'TIME',time:'14:43'}).time,'14:43')
+})
+
+test('portal assigns a database-reserved read-only number and never imports a draft number', async () => {
+ const {runInNewContext}=await import('node:vm'),window={}
+ const js=await read('js/invoice-generator.js')
+ runInNewContext(js,{window})
+ const {field,invoiceFields}=window.GreenTopInvoiceGenerator
+ for(const [type,mode] of [['trip',''],['subscription','weekly'],['subscription','monthly'],['rental','hourly'],['rental','daily']]){
+   assert.match(field(invoiceFields(type,mode).find(f=>f[0]==='number')),/readonly/)
+ }
+ assert.match(js,/rpc\('reserve_invoice_number'\)/)
+ assert.match(js,/k!=='number'/)
+ assert.match(js,/GT_NUMBER_STALE/)
+ assert.doesNotMatch(js,/function newInvoiceNumber/)
+})
+test('database persists all reserved numbers and protects monotonic issuance and exact lookup', async () => {
+ const sql=await read('supabase/migrations/202612190002_invoice_number_guard.sql')
+ const admin=await read('js/admin-dashboard.js')
+ assert.match(sql,/invoices_normalized_number_unique/)
+ assert.match(sql,/last_reserved=last_reserved\+7\+floor\(random\(\)\*77\)/)
+ assert.match(sql,/last_issued into floor_number[\s\S]*for update/i)
+ assert.match(sql,/n<=floor_number/)
+ assert.match(sql,/GT_NUMBER_IMMUTABLE/)
+ assert.match(sql,/GT_NUMBER_STALE/)
+ assert.match(sql,/normalized_invoice_number\(i.invoice_number\)=public.normalized_invoice_number\(lookup_number\)/)
+ assert.match(admin,/rpc\('find_invoice_by_number'/)
+ assert.match(admin,/generation !== this.searchGeneration/)
+ assert.match(admin,/range\(offset, offset \+ 499\)/)
 })

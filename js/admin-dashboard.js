@@ -23,6 +23,8 @@
       this.invoices = [];
       this.filteredInvoices = [];
       this.uploadedFile = null;
+      this.searchGeneration = 0;
+      this.searchTimer = null;
 
       this.content = document.getElementById('admin-content');
       this.appLoading = document.getElementById('app-loading');
@@ -338,7 +340,7 @@
                   </div>
 
                   <div class="field">
-                    <label for="invoice-number">رقم الفاتورة <span class="required-mark">*</span></label>
+                    <label for="invoice-number">رقم الفاتورة المطبوع على الملف <span class="required-mark">*</span></label>
                     <input id="invoice-number" name="invoiceNumber" type="text" maxlength="80" autocomplete="off" required dir="ltr">
                   </div>
 
@@ -370,7 +372,7 @@
                 <div class="list-toolbar">
                   <div class="search-wrap">
                     ${ICONS.search}
-                    <input id="invoice-search" class="search-input" type="search" placeholder="بحث بالاسم أو رقم الفاتورة" autocomplete="off">
+                    <input id="invoice-search" class="search-input" type="search" placeholder="بحث بالرقم الكامل أو اسم العميل" autocomplete="off">
                   </div>
                   <button id="refresh-button" class="refresh-button" type="button" aria-label="تحديث القائمة">
                     ${ICONS.refresh}
@@ -461,14 +463,16 @@
       `;
 
       try {
-        const { data, error } = await this.supabase
-          .from('invoices')
-          .select('*')
-          .order('created_at', { ascending: false });
-
-        if (error) throw error;
-
-        this.invoices = Array.isArray(data) ? data : [];
+        const all = [];
+        for (let offset = 0; ; offset += 500) {
+          const { data, error } = await this.supabase.from('invoices')
+            .select('*').order('created_at', { ascending: false }).order('id', { ascending: false })
+            .range(offset, offset + 499);
+          if (error) throw error;
+          all.push(...(data || []));
+          if (!data || data.length < 500) break;
+        }
+        this.invoices = all;
         const searchValue = document.getElementById('invoice-search')?.value || '';
         this.filterInvoices(searchValue);
         this.updateStats();
@@ -479,16 +483,36 @@
     }
 
     filterInvoices(rawQuery) {
-      const query = String(rawQuery || '').trim().toLocaleLowerCase('ar');
-      this.filteredInvoices = !query
-        ? [...this.invoices]
-        : this.invoices.filter((invoice) => {
-            const haystack = `${invoice.customer_name || ''} ${invoice.invoice_number || ''} ${invoice.notes || ''}`
-              .toLocaleLowerCase('ar');
-            return haystack.includes(query);
-          });
-
-      this.renderInvoices();
+      const query = String(rawQuery || '').trim();
+      const generation = ++this.searchGeneration;
+      clearTimeout(this.searchTimer);
+      if (!query) {
+        this.filteredInvoices = [...this.invoices];
+        this.renderInvoices();
+        return;
+      }
+      const list = document.getElementById('invoice-list');
+      if (list) list.innerHTML = '<div class="list-loading"><span class="spinner" aria-hidden="true"></span><p>جارٍ البحث عن الفاتورة…</p></div>';
+      this.searchTimer = setTimeout(async () => {
+        try {
+          const { data, error } = await this.supabase.rpc('find_invoice_by_number', {lookup_number:query});
+          if (generation !== this.searchGeneration) return;
+          if (error) throw error;
+          if (data?.length) {
+            this.filteredInvoices = data;
+          } else if (/[0-9٠-٩۰-۹]/.test(query) || /^#|^GT-/i.test(query)) {
+            // A number must match exactly, never a similar number, note or customer.
+            this.filteredInvoices = [];
+          } else {
+            const q = query.toLocaleLowerCase('ar');
+            this.filteredInvoices = this.invoices.filter(invoice =>
+              String(invoice.customer_name || '').toLocaleLowerCase('ar').includes(q));
+          }
+          this.renderInvoices();
+        } catch(error) {
+          if (generation === this.searchGeneration) this.renderListError(this.friendlyError(error, 'تعذّر البحث. حاول مرة أخرى.'));
+        }
+      }, 220);
     }
 
     updateStats() {
@@ -759,9 +783,23 @@
       });
     }
 
-    previewInvoice(invoice) {
-      const popup = window.open(this.buildCustomerLink(invoice), '_blank', 'noopener,noreferrer');
-      if (!popup) this.showToast('اسمح بفتح النوافذ لمعاينة الفاتورة.', 'error');
+    async previewInvoice(invoice) {
+      if (invoice.is_enabled) {
+        const popup = window.open(this.buildCustomerLink(invoice), '_blank', 'noopener,noreferrer');
+        if (!popup) this.showToast('اسمح بفتح النوافذ لمعاينة الفاتورة.', 'error');
+        return;
+      }
+      // Administrators may view even stopped customer links; authorization remains private.
+      const popup = window.open('about:blank', '_blank');
+      if (!popup) {this.showToast('اسمح بفتح النوافذ لمعاينة الفاتورة.', 'error');return;}
+      popup.opener = null;
+      try {
+        const {data,error} = await this.supabase.storage.from('invoices').createSignedUrl(invoice.file_path, 120);
+        if(error || !data?.signedUrl) throw error || new Error('تعذّرت المعاينة.');
+        popup.location.replace(data.signedUrl);
+      } catch (error) {
+        popup.close();this.showToast(this.friendlyError(error,'تعذّرت معاينة الفاتورة.'),'error');
+      }
     }
 
     buildCustomerLink(invoice) {

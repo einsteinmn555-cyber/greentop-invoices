@@ -97,6 +97,7 @@ const field=([id,label,type,required,max])=>{
  else if(type==='time-flex')control=timeControl(id+'-picker',false)+'<textarea id="gen-'+id+'" name="'+id+'" rows="2" dir="auto" maxlength="'+max+'" aria-label="تفاصيل '+label+'" placeholder="يمكنك كتابة الوقت أو الاستثناءات في سطر جديد"></textarea>';
  else if(type==='time')control='<input class="gen-native-time" id="gen-'+id+'" name="'+id+'" type="time" step="60" autocomplete="off">';
  else if(type==='textarea')control='<textarea id="gen-'+id+'" name="'+id+'" rows="3" dir="auto" '+(required?'required ':'')+'maxlength="'+max+'" placeholder="'+(id==='stops'?'اسم المحطة | Station name | 5:00 PM':id==='days'?'من الأحد إلى الخميس':'العربية ثم الإنجليزية في سطر جديد')+'"></textarea>';
+ else if(id==='number')control='<input id="gen-number" name="number" type="text" readonly aria-readonly="true" dir="ltr" placeholder="يُحدد تلقائيًا" autocomplete="off">';
  else control='<input id="gen-'+id+'" name="'+id+'" type="'+type+'" '+(required?'required ':'')+(max?'maxlength="'+max+'" ':'')+(type==='number'?'min="0" step="'+(id==='duration'?'any':['amount','paid','unitPrice'].includes(id)?'0.001':'1')+'" ':'')+'autocomplete="off">';
  return '<div class="field">'+fieldLabel+control+'</div>';
 };
@@ -116,7 +117,6 @@ function routeTimeText(v){
 }
 const vehicleNotice='قد تتبدل السيارة أو الكابتن عند الأمور العارضة أو الطارئة فقط.';
 function money(n){return Number(n).toFixed(3)+' K.D';}
-function newInvoiceNumber(){const a=new Uint32Array(1);do{crypto.getRandomValues(a);}while(a[0]>=4294800000);return 'GT-'+dateToday().replaceAll('-','')+'-'+String(100000+a[0]%900000);}
 function displayDate(s){return /^\d{4}-\d{2}-\d{2}$/.test(s||'')?s.split('-').reverse().join('/'):s;}
 function displayTime(s){const m=/^(\d{2}):(\d{2})$/.exec(s||'');return m?String(Number(m[1])%12||12).padStart(2,'0')+':'+m[2]+' '+(Number(m[1])<12?'AM':'PM'):s;}
 function tripVehicle(d){const parts=s=>String(s||'').split('\n').map(t=>t.trim()).filter(Boolean);const v=parts(d.vehicle),q=parts(d.route);const ar=x=>x.filter(t=>/[\u0600-\u06ff]/.test(t)).join(' – '),en=x=>x.filter(t=>!/[\u0600-\u06ff]/.test(t)).join(' – ');return [[ar(v),ar(q)].filter(Boolean).join(' – '),[en(v),en(q)].filter(Boolean).join(' – ')].filter(Boolean).join('\n');}
@@ -647,8 +647,21 @@ function pdfFromCanvas(canvas,name){
 function mount(admin){
  const root=$('invoice-generator');if(!root)return;
  root.innerHTML='<div class="panel-heading"><h3>إصدار فاتورة إلكترونية</h3><p>اختر القالب، أدخل البيانات وراجع الفاتورة قبل اعتمادها.</p></div><div class="generator-body"><div class="field"><label for="gen-type">نوع الفاتورة</label><select id="gen-type"><option value="subscription">2 — الاشتراكات</option><option value="trip">1 — الرحلات والمشاوير</option><option value="rental">3 — تأجير سيارة مع سائق (يومي / بالساعات)</option></select></div><div class="field"><label for="gen-drafts">مسودات جاهزة للمراجعة</label><select id="gen-drafts"><option value="">اختر مسودة</option></select><button id="gen-refresh" class="secondary-button" type="button">تحديث المسودات</button><p id="gen-drafts-status" role="status" style="margin:6px 0 0;font-size:.84rem;line-height:1.5;color:var(--text)">المسودة بيانات فاتورة محفوظة قبل إصدارها.</p></div><form id="gen-form"><div id="gen-fields"></div><button class="primary-button" type="submit">معاينة الفاتورة</button></form><p id="gen-message" role="status"></p><div id="gen-preview" hidden><div id="gen-canvas"></div><button id="gen-approve" class="primary-button" type="button">اعتماد وإصدار الفاتورة</button><button id="gen-edit" class="ghost-button" type="button">تعديل البيانات</button></div></div>';
- const form=$('gen-form'),type=$('gen-type'),preview=$('gen-preview'),msg=$('gen-message');let pending=null,draftId=null,drafts=[],busy=false,draftsLoading=false;
+ const form=$('gen-form'),type=$('gen-type'),preview=$('gen-preview'),msg=$('gen-message');let pending=null,draftId=null,drafts=[],busy=false,draftsLoading=false,reservedNumber='',reservationRequest=null;
  const say=(s)=>{msg.textContent=s;};
+ async function ensureNumber(){
+  if(reservedNumber)return reservedNumber;
+  if(!reservationRequest){
+   reservationRequest=(async()=>{
+    const {data,error}=await admin.supabase.rpc('reserve_invoice_number');
+    if(error||!/^GT-\d{8}-\d+$/.test(data||''))throw Error('تعذّر حجز رقم الفاتورة. أعد المحاولة.');
+    reservedNumber=data;if($('gen-number'))$('gen-number').value=data;return data;
+   })();
+  }
+  try{return await reservationRequest;}finally{reservationRequest=null;}
+ }
+ function requestNumber(){ensureNumber().catch(e=>say(e.message));}
+
  function resetPreview(){pending=null;preview.hidden=true;$('gen-canvas').replaceChildren();form.hidden=false;type.disabled=false;$('gen-drafts').disabled=false;$('gen-refresh').disabled=false;}
  let autoAmount=true;
  function fields(d={},switchMode=false){
@@ -656,7 +669,7 @@ function mount(admin){
   const kind=type.value==='rental'?d.rentalKind:d.subscriptionKind;
   if(switchMode){d={...d};if(!fmt(d.amount))autoAmount=true;for(const k of ['duration','quantity','unitPrice'])delete d[k];if(autoAmount)delete d.amount;if(type.value==='rental'){for(const k of ['start','end','endTime'])delete d[k];}}
   resetPreview();$('gen-fields').innerHTML=invoiceFields(type.value,kind).map(field).join('');
-  for(const [k,v] of Object.entries(d)){const el=$('gen-'+k);if(el&&k!=='type')el.value=v??'';}
+  for(const [k,v] of Object.entries(d)){const el=$('gen-'+k);if(el&&k!=='type'&&k!=='number')el.value=v??'';}
   const pay=$('gen-payment'),other=$('gen-paymentOther');
   if(fmt(d.payment)){
    if(isCash(d.payment))pay.value=paymentMethods[0];
@@ -683,7 +696,7 @@ function mount(admin){
   const mode=$('gen-rentalKind')||$('gen-subscriptionKind');
   if(mode)mode.addEventListener('change',()=>{const values=Object.fromEntries(new FormData(form));fields(values,true);($('gen-rentalKind')||$('gen-subscriptionKind')).focus();say('');});
   if(type.value==='subscription'&&fmt(d.schedule)){const hint=document.createElement('p');hint.textContent='مواعيد المسودة السابقة (للمراجعة وإعادة توزيعها بجوار المحطات): '+d.schedule;hint.className='generator-legacy-schedule';$('gen-fields').append(hint);}
-  if(!Object.hasOwn(d,'issue'))$('gen-issue').value=dateToday();if(!$('gen-number').value)$('gen-number').value=newInvoiceNumber();
+  if(!Object.hasOwn(d,'issue'))$('gen-issue').value=dateToday();$('gen-number').value=reservedNumber;requestNumber();
   const status=$('gen-status'),paid=$('gen-paid'),paymentDate=$('gen-paymentDate'),amount=$('gen-amount');
   const sync=()=>{paid.closest('.field').hidden=status.value!=='partial';paid.disabled=status.value!=='partial';paymentDate.closest('.field').hidden=status.value==='unpaid';paymentDate.disabled=status.value==='unpaid';};status.addEventListener('change',sync);sync();
   amount.addEventListener('input',()=>{autoAmount=false;});
@@ -720,16 +733,17 @@ function mount(admin){
   finally{draftsLoading=false;if(preview.hidden)refresh.disabled=false;}
  }
  type.addEventListener('change',()=>{draftId=null;$('gen-drafts').value='';fields();say('');});$('gen-refresh').addEventListener('click',()=>loadDrafts(true));$('gen-drafts').addEventListener('change',()=>{const d=drafts.find(x=>x.id===$('gen-drafts').value);if(!d){draftId=null;fields();return;}draftId=d.id;if(types[d.payload?.type])type.value=d.payload.type;fields(d.payload);say('راجع المسودة وأكمل البيانات الناقصة.');});
- form.addEventListener('submit',async e=>{e.preventDefault();if(busy)return;busy=true;try{const d=validate({type:type.value,...Object.fromEntries(new FormData(form)),amountManual:!autoAmount});const {data:existing,error:checkError}=await admin.supabase.from('invoices').select('id').eq('invoice_number',d.number).limit(1);if(checkError)throw checkError;if(existing?.length)throw Error('رقم الفاتورة مستخدم بالفعل. اختر رقمًا جديدًا أو ابدأ مسودة جديدة.');const token=admin.generateSecureToken(),code=admin.generateShortCode();const link=admin.buildCustomerLink({secure_token:token,short_code:code});const canvas=await renderInvoice(d,link);const file=pdfFromCanvas(canvas,d.number);pending={d,token,code,link,file,draftId};$('gen-canvas').replaceChildren(canvas);form.hidden=true;type.disabled=true;$('gen-drafts').disabled=true;$('gen-refresh').disabled=true;preview.hidden=false;say('مسودة للمعاينة فقط؛ الرابط لن يعمل قبل الاعتماد.');preview.scrollIntoView({behavior:'smooth',block:'start'});}catch(err){say(err.message||'تعذّرت المعاينة.');}finally{busy=false;}});
+ form.addEventListener('submit',async e=>{e.preventDefault();if(busy)return;busy=true;try{const number=await ensureNumber();const d=validate({type:type.value,...Object.fromEntries(new FormData(form)),number,amountManual:!autoAmount});const token=admin.generateSecureToken(),code=admin.generateShortCode();const link=admin.buildCustomerLink({secure_token:token,short_code:code});const canvas=await renderInvoice(d,link);const file=pdfFromCanvas(canvas,d.number);pending={d,token,code,link,file,draftId};$('gen-canvas').replaceChildren(canvas);form.hidden=true;type.disabled=true;$('gen-drafts').disabled=true;$('gen-refresh').disabled=true;preview.hidden=false;say('مسودة للمعاينة فقط؛ الرابط لن يعمل قبل الاعتماد.');preview.scrollIntoView({behavior:'smooth',block:'start'});}catch(err){say(err.message||'تعذّرت المعاينة.');}finally{busy=false;}});
  $('gen-edit').addEventListener('click',()=>{if(!busy){resetPreview();say('');}});
  $('gen-approve').addEventListener('click',async()=>{if(!pending||busy)return;busy=true;const btn=$('gen-approve');btn.disabled=true;$('gen-edit').disabled=true;let path='';let stored=false,inserted=false;const p=pending;try{
  const {data:session,error:sessionError}=await admin.supabase.auth.getUser();if(sessionError||!admin.isAuthorized(session?.user))throw Error('أعد تسجيل الدخول.');
- const {data:existing,error:checkError}=await admin.supabase.from('invoices').select('id').eq('invoice_number',p.d.number).limit(1);if(checkError)throw checkError;if(existing?.length)throw Error('رقم الفاتورة مستخدم بالفعل. عدّل الرقم.');
  await admin.assertPdf(p.file);path=admin.createUuid()+'.pdf';const {error:up}=await admin.supabase.storage.from('invoices').upload(path,p.file,{contentType:'application/pdf',cacheControl:'3600',upsert:false});if(up)throw up;stored=true;
  const {error:db}=await admin.supabase.from('invoices').insert({customer_name:fmt(p.d.customer)||fmt(p.d.phone)||'بدون اسم',customer_email:null,invoice_number:p.d.number,file_path:path,file_size:p.file.size,notes:'قالب '+p.d.type,secure_token:p.token,short_code:p.code,is_enabled:true});if(db)throw db;inserted=true;
  let draftWarning='';if(p.draftId){const {error}=await admin.supabase.from('invoice_drafts').update({issued_at:new Date().toISOString()}).eq('id',p.draftId);if(error)draftWarning=' (تعذّر تحديث المسودة؛ الفاتورة محفوظة).';}
- draftId=null;fields();say('تم إصدار الفاتورة بنجاح'+draftWarning);await admin.loadInvoices();admin.showLinkModal(p.d.number,p.link);await loadDrafts();
- }catch(err){if(stored&&!inserted)await admin.supabase.storage.from('invoices').remove([path]);say(err.message||'تعذّر إصدار الفاتورة.');}finally{busy=false;btn.disabled=false;$('gen-edit').disabled=false;}});
+ draftId=null;reservedNumber='';fields();say('تم إصدار الفاتورة بنجاح'+draftWarning);await admin.loadInvoices();admin.showLinkModal(p.d.number,p.link);await loadDrafts();
+ }catch(err){if(stored&&!inserted)await admin.supabase.storage.from('invoices').remove([path]);if(String(err.message||'').includes('GT_NUMBER_STALE')){
+ reservedNumber='';resetPreview();$('gen-number').value='';say('حُجز رقم أحدث بسبب إصدار آخر. راجع الفاتورة مرة أخرى قبل اعتمادها.');requestNumber();
+ }else say(err.message||'تعذّر إصدار الفاتورة.');}finally{busy=false;btn.disabled=false;$('gen-edit').disabled=false;}});
  fields();loadDrafts();
 }
 window.GreenTopInvoiceGenerator=Object.freeze({mount,validate,qrMatrix,renderInvoice,pdfFromCanvas,rentalSchedule,calculatedTotal,invoiceFields,cashNotice,isCash,clockValue,field});
