@@ -332,3 +332,71 @@ test('the subscription title keeps its approved bronze and centered position bel
   assert.ok(brightness(subscriptionPalette.light)-brightness(subscriptionPalette.deep)>32)
   assert.match(source,/i%2\?subscriptionPalette\.light:subscriptionPalette\.deep/)
 })
+
+test('printed fields are conditional in all three templates, including entered zero values', async () => {
+  const {runInNewContext}=await import('node:vm')
+  const {createCanvas,Image}=await import('@napi-rs/canvas')
+  const {readFileSync}=await import('node:fs')
+  const rendered=[]
+  const seen=new WeakSet()
+  class LocalImage extends Image {
+    set src(value) { super.src=readFileSync(new URL('..'+value,import.meta.url)) }
+  }
+  const window={}
+  const document={createElement(tag){
+    assert.equal(tag,'canvas')
+    const canvas=createCanvas(1,1)
+    canvas.dataset={}
+    const getContext=canvas.getContext.bind(canvas)
+    canvas.getContext=(...args)=>{
+      const ctx=getContext(...args)
+      if(!seen.has(ctx)){
+        seen.add(ctx)
+        const fill=ctx.fillText.bind(ctx)
+        ctx.fillText=(value,...rest)=>{rendered.push(String(value));return fill(value,...rest)}
+      }
+      return ctx
+    }
+    return canvas
+  }}
+  runInNewContext(await read('js/invoice-generator.js'),{window,document,Image:LocalImage,TextEncoder})
+  const {validate,renderInvoice}=window.GreenTopInvoiceGenerator
+  const common={number:'DEMO-CHECK',issue:'2026-12-19',customer:'Mr. Example',phone:'',
+    pickup:'Example pickup',destination:'Example destination',start:'2026-12-20',amount:'60',status:'unpaid'}
+  const examples=[
+    [{...common,type:'trip',phone:'00000000',time:'10:00'},['Vehicle','Passengers','Luggage','Payment Method','Payment Date','Notes','Paid Amount']],
+    [{...common,type:'subscription',subscriptionKind:'weekly',end:'2026-12-24',days:'Sunday to Thursday',pickupTime:'4:00 PM',stops:'  ',destinationTime:'  '},
+      ['Client No.','Vehicle','Payment Method','Payment Date','Notes','Paid Amount']],
+    [{...common,type:'rental',rentalKind:'daily',end:'2026-12-22'},['Client No.','Vehicle','Package Details','Payment Method','Payment Date','Notes','Paid Amount']]
+  ]
+  for (const [data,absent] of examples){
+    rendered.length=0
+    const blank=await renderInvoice(validate({...data,vehicle:'  ',notes:'  ',payment:'  '}),'https://www.greentaxikw.com')
+    assert.equal(blank.width,2000);assert.equal(blank.height,2829)
+    for(const label of absent)assert.ok(!rendered.includes(label),data.type+' unexpectedly printed '+label)
+    if(data.type==='subscription')assert.ok(!rendered.some(s=>s.includes('قد تتبدل السيارة')),'notice must not reserve an empty vehicle row')
+    const filled={...data,vehicle:'Example Vehicle',notes:'Example notes',payment:'Card',status:'partial',paid:'10',paymentDate:'2026-12-19'}
+    if(data.type==='trip')Object.assign(filled,{passengers:3,children:0,bags:0})
+    else filled.phone='00000000'
+    if(data.type==='rental')filled.coverage='Example coverage'
+    if(data.type==='subscription')Object.assign(filled,{stops:'Example stop | Example English | 5:00 PM',destinationTime:'9:00 PM'})
+    rendered.length=0
+    const complete=await renderInvoice(validate(filled),'https://www.greentaxikw.com')
+    assert.equal(complete.width,2000);assert.equal(complete.height,2829)
+    for(const label of absent)assert.ok(rendered.includes(label),data.type+' missing '+label)
+    assert.ok(rendered.includes('10.000 K.D'))
+    assert.ok(rendered.includes('Example notes'))
+    assert.ok(rendered.includes('19/12/2026'))
+    if(data.type==='trip'){
+      assert.ok(rendered.includes('0'),'explicit zero bags must print')
+      assert.ok(rendered.some(s=>s.includes('0 children')))
+    }
+    if(data.type==='subscription'){
+      assert.ok(rendered.some(s=>s.includes('قد تتبدل السيارة')),'vehicle notice should print with the vehicle')
+      assert.ok(rendered.some(s=>s.includes('Example stop')))
+      assert.ok(rendered.includes('9:00 PM'))
+    }
+  }
+  assert.throws(()=>validate({...examples[0][0],children:0}),/إجمالي الركاب/)
+  assert.throws(()=>validate({...examples[1][0],paymentDate:'2026-12-19'}),/غير مدفوعة/)
+})
