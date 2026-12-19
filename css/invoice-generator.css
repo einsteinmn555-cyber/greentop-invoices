@@ -14,3 +14,8 @@
 
 #gen-fields .field[hidden]{display:none!important;}
 #gen-calc-hint{overflow-wrap:anywhere;}
+
+/* Use the actual browser/mobile clock rather than a simulated text selector. */
+#gen-fields input[hidden]{display:none!important;}
+#gen-fields input[type=time]{min-height:46px;width:100%;box-sizing:border-box;direction:ltr;text-align:start;color:var(--text);}
+#gen-fields input[type=time]::-webkit-calendar-picker-indicator{cursor:pointer;opacity:.85;min-width:22px;min-height:22px;}

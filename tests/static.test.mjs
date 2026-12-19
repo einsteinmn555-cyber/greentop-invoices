@@ -417,6 +417,21 @@ test('printed fields are conditional in all three templates, including entered z
     assert.ok(!rendered.includes('undefined'))
     assert.ok(!rendered.includes('NaN K.D'))
   }
+  const welcome='عميلنا العزيز، أهلًا بك في جرين توب روتانا 💐';
+  for(const type of ['trip','subscription','rental']){
+    const sample=examples.find(([d])=>d.type===type)[0];
+    for(const status of ['unpaid','partial','paid']){
+      rendered.length=0
+      const page=await renderInvoice(validate({...sample,status,payment:'نقدًا / Cash',paid:10}),'https://www.greentaxikw.com')
+      assert.equal(page.width,2000);assert.equal(page.height,2829)
+      assert.equal(rendered.filter(v=>v===welcome).length,status==='paid'?0:1)
+      assert.equal(rendered.some(v=>v.includes('بسداد باقي قيمة الخدمة نقدًا')),status==='partial')
+      assert.equal(rendered.some(v=>v.includes('بسداد قيمة الخدمة نقدًا')),status==='unpaid')
+    }
+    rendered.length=0
+    await renderInvoice(validate({...sample,status:'unpaid',payment:'رابط دفع / Payment Link'}),'https://www.greentaxikw.com')
+    assert.ok(!rendered.includes(welcome))
+  }
   assert.equal(validate({...examples[0][0],children:0}).children,0)
   assert.equal(validate({...examples[1][0],paymentDate:'2026-12-19'}).paymentDate,undefined)
 })
@@ -457,4 +472,32 @@ test('service-specific fields and pricing never require unrelated data', async (
  assert.equal(validate({type:'subscription',number:'TEST',customer:'Example',status:'partial'}).paid,'')
  assert.throws(()=>validate({type:'trip',number:'TEST',amount:-1}))
  assert.throws(()=>validate({type:'trip',number:'TEST',passengers:1,children:2}))
+})
+
+test('approved cash text and picker availability are protected across every service mode', async () => {
+ const {runInNewContext}=await import('node:vm'),window={}
+ runInNewContext(await read('js/invoice-generator.js'),{window})
+ const {validate,invoiceFields,cashNotice,isCash,clockValue,field}=window.GreenTopInvoiceGenerator
+ const welcome='عميلنا العزيز، أهلًا بك في جرين توب روتانا 💐';
+ for(const [type,mode] of [['trip',''],['subscription',''],['subscription','weekly'],['subscription','monthly'],['rental',''],['rental','hourly'],['rental','daily']]){
+  const fields=invoiceFields(type,mode);
+  const timeFields=fields.filter(f=>['time','time-flex'].includes(f[2]));
+  assert.ok(timeFields.length>0,type+' '+mode+' must have an optional native time picker');
+  for(const t of timeFields){assert.match(field(t),/type="time"/);assert.ok(!t[3]);}
+  if(type==='subscription'){assert.equal(timeFields.length,2);for(const t of timeFields)assert.match(field(t),/<textarea/);}
+  if(type==='rental'&&mode==='daily')assert.equal(timeFields.length,2);
+  assert.match(field(fields.find(f=>f[0]==='payment')),/نقدًا/);
+  const data={type,number:'CLOCK',rentalKind:type==='rental'?mode:undefined,subscriptionKind:type==='subscription'?mode:undefined,status:'unpaid'};
+  const cash=validate({...data,payment:'كاش'});
+  assert.equal(cash.payment,'نقدًا / Cash');assert.equal(cashNotice(cash)[0],welcome);
+  assert.equal(cashNotice(cash)[1],'نرجو التكرم بسداد قيمة الخدمة نقدًا فور ركوب السيارة. شكرًا لتعاونكم.');
+  assert.equal(cashNotice({...cash,status:'partial'})[1],'نرجو التكرم بسداد باقي قيمة الخدمة نقدًا فور ركوب السيارة. شكرًا لتعاونكم.');
+  assert.equal(cashNotice({...cash,status:'paid'}),null);assert.equal(cashNotice({...cash,status:''}),null);
+  assert.equal(cashNotice({...cash,payment:'بطاقة / Card'}),null);
+  assert.equal(validate({...data,payment:'__other__',paymentOther:'Custom transfer'}).payment,'Custom transfer');
+ }
+ for(const v of ['كاش','نقداً','نقدًا / Cash','Cash','نقدي','الدفع نقدًا'])assert.equal(isCash(v),true,v)
+ for(const v of ['','بطاقة','Cashless','Cash / Card','not cash'])assert.equal(isCash(v),false,v)
+ for(const [input,output] of [['2:43 PM','14:43'],['٢:٤٣ م','14:43'],['12:00 AM','00:00'],['07:30','07:30'],['24:00',''],['exception','']])assert.equal(clockValue(input),output)
+ assert.equal(validate({type:'rental',number:'TIME',time:'14:43'}).time,'14:43')
 })
