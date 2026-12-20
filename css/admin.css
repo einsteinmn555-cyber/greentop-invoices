@@ -420,6 +420,64 @@ textarea:disabled {
   font-size: 0.64rem;
 }
 
+.quick-search-button {
+  display: flex;
+  flex: 0 0 58px;
+  min-width: 48px;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 3px;
+  padding: 7px;
+  border: 1px solid #a9d8b0;
+  border-radius: 13px;
+  background: var(--green-soft);
+  color: var(--green-dark);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.quick-search-button svg {
+  width: 25px;
+  height: 25px;
+}
+
+.quick-search-button[aria-expanded="true"] {
+  border-color: var(--green-dark);
+  background: var(--green-dark);
+  color: #fff;
+}
+
+.quick-search-button:focus-visible,
+.quick-search-close:focus-visible {
+  outline: 2px solid var(--green-dark);
+  outline-offset: 3px;
+}
+
+.quick-search-panel {
+  margin-bottom: 18px;
+}
+
+.quick-search-panel .search-wrap {
+  min-width: 0;
+}
+
+.quick-search-panel .search-input {
+  font-size: 16px;
+}
+
+.quick-search-close {
+  font-size: 1.65rem;
+  line-height: 1;
+}
+
+.quick-invoice-list {
+  max-height: 48vh;
+  max-height: 48dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 .dashboard-grid {
   display: grid;
   grid-template-columns: minmax(300px, 0.8fr) minmax(0, 1.35fr);

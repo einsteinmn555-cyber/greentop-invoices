@@ -567,3 +567,67 @@ test('approved luminous payment seals use English lettering, contrasting palette
   assert.ok((Math.max(a,b)+.05)/(Math.min(a,b)+.05)>4.5)
  }
 })
+
+test('top and bottom invoice searches share exact lookup and synchronized results', async () => {
+  const {runInNewContext} = await import('node:vm')
+  const source = await read('js/admin-dashboard.js')
+  assert.match(source, /id="quick-search-button"[^>]+aria-expanded="false"/)
+  assert.match(source, /id="quick-invoice-search"/)
+  assert.match(source, /id="invoice-search"/)
+  const elements = new Map()
+  const element = (id, hidden = false) => {
+    const classes = new Set(hidden ? ['hidden'] : [])
+    const node = {
+      value: '', classList: {
+        contains: c => classes.has(c), add: c => classes.add(c),
+        toggle: (c, on) => on ? classes.add(c) : classes.delete(c)
+      },
+      attrs: {}, setAttribute(k,v) { this.attrs[k]=v },
+      focus() { this.focused=true }, replaceChildren() {},
+      querySelector() {return {}}
+    }
+    elements.set(id,node)
+    return node
+  }
+  const button=element('quick-search-button'), panel=element('quick-search-panel',true)
+  const quick=element('quick-invoice-search'), bottom=element('invoice-search')
+  const quickList=element('quick-invoice-list',true), bottomList=element('invoice-list')
+  const requests=[], timers=[]
+  const window={addEventListener(){}}
+  runInNewContext(source.replace('window.addEventListener(\'DOMContentLoaded\'', 'window.Dashboard = AdminDashboard; window.addEventListener(\'DOMContentLoaded\''), {
+    window, document:{getElementById:id=>elements.get(id)},
+    setTimeout:fn=>(timers.push(fn),timers.length),clearTimeout(){}
+  })
+  const dashboard=Object.create(window.Dashboard.prototype)
+  dashboard.searchGeneration=0
+  const invoice={invoice_number:'1-25922',customer_name:'Example'}
+  dashboard.invoices=[invoice]
+  dashboard.supabase={rpc:async(method,args)=>{
+    requests.push([method,args.lookup_number])
+    return {data:args.lookup_number==='1-25922'?[invoice]:[], error:null}
+  }}
+  const renders=[]
+  dashboard.renderInvoiceResults=list=>renders.push([list,dashboard.filteredInvoices.length])
+  dashboard.toggleQuickSearch(true)
+  assert.equal(button.attrs['aria-expanded'],'true')
+  assert.equal(panel.classList.contains('hidden'),false)
+  assert.ok(quick.focused)
+  assert.equal(quickList.classList.contains('hidden'),true)
+  dashboard.filterInvoices('1-25922')
+  assert.equal(bottom.value,quick.value)
+  await timers.at(-1)()
+  assert.deepEqual(requests.at(-1),['find_invoice_by_number','1-25922'])
+  assert.equal(renders.at(-1)[0],quickList)
+  assert.equal(renders.at(-1)[1],1)
+  dashboard.filterInvoices('1-2592')
+  await timers.at(-1)()
+  assert.equal(renders.at(-1)[1],0)
+  dashboard.toggleQuickSearch(false)
+  assert.equal(button.attrs['aria-expanded'],'false')
+  assert.ok(button.focused)
+  assert.ok(quickList.classList.contains('hidden'))
+  dashboard.filterInvoices('Example')
+  await timers.at(-1)()
+  assert.equal(renders.at(-1)[0],bottomList)
+  assert.equal(renders.at(-1)[1],1)
+})

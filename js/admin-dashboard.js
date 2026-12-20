@@ -322,7 +322,22 @@
                   <strong id="active-count">0</strong>
                   <span>نشطة</span>
                 </div>
+                <button id="quick-search-button" class="quick-search-button" type="button" aria-label="البحث عن الفواتير" aria-controls="quick-search-panel" aria-expanded="false">
+                  ${ICONS.search}
+                  <span>بحث</span>
+                </button>
               </div>
+            </section>
+
+            <section id="quick-search-panel" class="panel quick-search-panel hidden" aria-label="البحث السريع عن الفواتير">
+              <div class="list-toolbar">
+                <div class="search-wrap">
+                  ${ICONS.search}
+                  <input id="quick-invoice-search" class="search-input" type="search" aria-label="البحث برقم الفاتورة الكامل أو اسم العميل" placeholder="بحث بالرقم الكامل أو اسم العميل" autocomplete="off">
+                </div>
+                <button id="quick-search-close" class="refresh-button quick-search-close" type="button" aria-label="إغلاق البحث">×</button>
+              </div>
+              <div id="quick-invoice-list" class="invoice-list quick-invoice-list hidden" aria-live="polite" aria-busy="false"></div>
             </section>
 
             <section class="panel" id="invoice-generator" aria-label="إصدار فاتورة إلكترونية"></section>
@@ -407,6 +422,20 @@
       document.getElementById('invoice-search')?.addEventListener('input', (event) => {
         this.filterInvoices(event.target.value);
       });
+      document.getElementById('quick-invoice-search')?.addEventListener('input', (event) => {
+        this.filterInvoices(event.target.value);
+      });
+      document.getElementById('quick-search-button')?.addEventListener('click', () => {
+        const panel = document.getElementById('quick-search-panel');
+        this.toggleQuickSearch(panel?.classList.contains('hidden'));
+      });
+      document.getElementById('quick-search-close')?.addEventListener('click', () => this.toggleQuickSearch(false));
+      document.getElementById('quick-search-panel')?.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          this.toggleQuickSearch(false);
+        }
+      });
       document.getElementById('refresh-button')?.addEventListener('click', () => this.loadInvoices());
 
       const picker = document.getElementById('file-picker');
@@ -416,6 +445,47 @@
       });
       picker?.addEventListener('dragleave', () => picker.classList.remove('is-dragging'));
       picker?.addEventListener('drop', (event) => this.handleFileDrop(event));
+    }
+
+    toggleQuickSearch(open) {
+      const panel = document.getElementById('quick-search-panel');
+      const button = document.getElementById('quick-search-button');
+      const input = document.getElementById('quick-invoice-search');
+      if (!panel || !button || !input) return;
+      panel.classList.toggle('hidden', !open);
+      button.setAttribute('aria-expanded', String(Boolean(open)));
+      if (open) {
+        this.filterInvoices(document.getElementById('invoice-search')?.value || '');
+        input.focus();
+      } else {
+        const list = document.getElementById('quick-invoice-list');
+        list?.replaceChildren();
+        list?.classList.add('hidden');
+        list?.setAttribute('aria-busy', 'false');
+        button.focus();
+      }
+    }
+
+    searchLists() {
+      const list = document.getElementById('invoice-list');
+      const quick = document.getElementById('quick-invoice-list');
+      const panel = document.getElementById('quick-search-panel');
+      const query = document.getElementById('invoice-search')?.value.trim();
+      const showQuick = Boolean(panel && !panel.classList.contains('hidden') && query);
+      quick?.classList.toggle('hidden', !showQuick);
+      if (!showQuick) {
+        quick?.replaceChildren();
+        quick?.setAttribute('aria-busy', 'false');
+      }
+      return [list, showQuick ? quick : null].filter(Boolean);
+    }
+
+    showSearchLoading(message) {
+      for (const list of this.searchLists()) {
+        list.setAttribute('aria-busy', 'true');
+        list.innerHTML = '<div class="list-loading"><span class="spinner" aria-hidden="true"></span><p></p></div>';
+        list.querySelector('p').textContent = message;
+      }
     }
 
     handleFileDrop(event) {
@@ -455,12 +525,7 @@
       const list = document.getElementById('invoice-list');
       if (!list) return;
 
-      list.innerHTML = `
-        <div class="list-loading">
-          <span class="spinner" aria-hidden="true"></span>
-          <p>جارٍ تحميل الفواتير…</p>
-        </div>
-      `;
+      this.showSearchLoading('جارٍ تحميل الفواتير…');
 
       try {
         const all = [];
@@ -483,7 +548,12 @@
     }
 
     filterInvoices(rawQuery) {
-      const query = String(rawQuery || '').trim();
+      const value = String(rawQuery || '');
+      for (const id of ['invoice-search', 'quick-invoice-search']) {
+        const input = document.getElementById(id);
+        if (input && input.value !== value) input.value = value;
+      }
+      const query = value.trim();
       const generation = ++this.searchGeneration;
       clearTimeout(this.searchTimer);
       if (!query) {
@@ -491,8 +561,7 @@
         this.renderInvoices();
         return;
       }
-      const list = document.getElementById('invoice-list');
-      if (list) list.innerHTML = '<div class="list-loading"><span class="spinner" aria-hidden="true"></span><p>جارٍ البحث عن الفاتورة…</p></div>';
+      this.showSearchLoading('جارٍ البحث عن الفاتورة…');
       this.searchTimer = setTimeout(async () => {
         try {
           const { data, error } = await this.supabase.rpc('find_invoice_by_number', {lookup_number:query});
@@ -523,8 +592,11 @@
     }
 
     renderInvoices() {
-      const list = document.getElementById('invoice-list');
-      if (!list) return;
+      for (const list of this.searchLists()) this.renderInvoiceResults(list);
+    }
+
+    renderInvoiceResults(list) {
+      list.setAttribute('aria-busy', 'false');
       list.replaceChildren();
 
       if (!this.filteredInvoices.length) {
@@ -605,18 +677,19 @@
     }
 
     renderListError(message) {
-      const list = document.getElementById('invoice-list');
-      if (!list) return;
-      list.replaceChildren();
-      const error = document.createElement('div');
-      error.className = 'list-error';
-      error.innerHTML = ICONS.warning;
-      const title = document.createElement('h4');
-      title.textContent = 'تعذّر تحميل القائمة';
-      const text = document.createElement('p');
-      text.textContent = message;
-      error.append(title, text);
-      list.appendChild(error);
+      for (const list of this.searchLists()) {
+        list.setAttribute('aria-busy', 'false');
+        list.replaceChildren();
+        const error = document.createElement('div');
+        error.className = 'list-error';
+        error.innerHTML = ICONS.warning;
+        const title = document.createElement('h4');
+        title.textContent = 'تعذّر تحميل القائمة';
+        const text = document.createElement('p');
+        text.textContent = message;
+        error.append(title, text);
+        list.appendChild(error);
+      }
     }
 
     async handleUpload(event) {
