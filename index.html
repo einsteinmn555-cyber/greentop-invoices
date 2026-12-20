@@ -14,11 +14,14 @@
   <meta name="robots" content="noindex, nofollow, noarchive">
   <title>GreenTop_Rotana | عرض الفاتورة</title>
   <link rel="icon" href="/assets/green-top-logo.webp" type="image/webp">
-  <link rel="stylesheet" href="/css/style.css?v=20261217-8">
+  <link rel="stylesheet" href="/css/style.css?v=20261220-2">
 </head>
 <body>
   <main class="page-shell">
     <section class="portal-card" aria-labelledby="portal-title">
+      <div class="portal-skyline" aria-hidden="true">
+        <img src="/assets/kuwait-skyline-v1.webp" width="1944" height="809" alt="">
+      </div>
       <header class="brand-header">
         <img
           class="brand-logo"
@@ -34,6 +37,21 @@
           <p lang="en" dir="ltr">Secure Invoice Portal</p>
         </div>
       </header>
+
+      <section class="portal-announcements" aria-label="إعلانات جرين توب روتانا">
+        <div id="announcement-viewport" class="announcement-viewport">
+          <div id="announcement-track" class="announcement-track">
+            <ul class="announcement-messages">
+              <li>استقبال وتوديع المطار على مدار الساعة ✈️</li>
+              <li>سيارة خاصة مع سائق بالساعة أو باليوم 🚘</li>
+              <li>رحلات دولية بين الكويت ودول الخليج 🌍</li>
+              <li>اشتراكات التوصيل المدرسي والرحلات المنتظمة 🎓</li>
+              <li>تقييمكم لخدماتنا يساعدنا على تقديم تجربة أفضل ⭐</li>
+            </ul>
+          </div>
+        </div>
+        <button id="announcement-toggle" class="announcement-toggle hidden" type="button" aria-controls="announcement-viewport" aria-pressed="false" aria-label="إيقاف حركة الإعلانات" title="إيقاف حركة الإعلانات">Ⅱ</button>
+      </section>
 
       <div class="status-area" aria-live="polite">
         <div id="loading" class="state-panel state-loading">
@@ -87,6 +105,16 @@
         </div>
       </div>
 
+      <aside class="booking-safety-notice" aria-labelledby="booking-safety-title">
+        <h2 id="booking-safety-title">🛡️ حرصًا على سلامتكم وسلامة عائلاتكم</h2>
+        <p>احجزوا رحلاتكم مع جرين توب روتانا عبر:</p>
+        <div class="booking-safety-numbers">
+          <bdi dir="ltr">41151818</bdi>
+          <bdi dir="ltr">67794281</bdi>
+        </div>
+        <p>لا توجد أرقام أخرى معتمدة، والحجوزات المباشرة مع السائقين تقع خارج منظومة الحجز والمتابعة بالشركة.</p>
+      </aside>
+
       <section id="viewer-section" class="viewer-section hidden" aria-labelledby="viewer-title">
         <div class="viewer-heading">
           <div>
@@ -137,6 +165,6 @@
   </noscript>
 
   <script src="/config.js"></script>
-  <script src="/js/customer-portal.js?v=20261218-5" defer></script>
+  <script src="/js/customer-portal.js?v=20261220-2" defer></script>
 </body>
 </html>

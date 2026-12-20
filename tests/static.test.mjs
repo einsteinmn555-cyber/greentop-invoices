@@ -8,7 +8,47 @@ test('customer page contains only the required main actions', async () => {
   const html = await read('index.html')
   assert.match(html, /id="view-invoice-btn"/)
   assert.match(html, /id="website-btn"/)
-  assert.doesNotMatch(html, /tel:|wa\.me|41151818/)
+  assert.doesNotMatch(html, /tel:|wa\.me/)
+})
+
+test('customer portal displays the approved fixed safety notice and compact announcement strip independently', async () => {
+  const html = await read('index.html')
+  const css = await read('css/style.css')
+  const {runInNewContext} = await import('node:vm')
+  const js = await read('js/customer-portal.js')
+  const notice = html.match(/<aside class="booking-safety-notice"[\s\S]*?<\/aside>/)[0]
+  const strip = html.match(/<section class="portal-announcements"[\s\S]*?<\/section>/)[0]
+  assert.match(notice, /<bdi dir="ltr">41151818<\/bdi>\s*<bdi dir="ltr">67794281<\/bdi>/)
+  assert.match(notice, /لا توجد أرقام أخرى معتمدة/)
+  assert.match(notice, /الحجوزات المباشرة مع السائقين تقع خارج منظومة الحجز والمتابعة بالشركة/)
+  assert.doesNotMatch(strip, /41151818|67794281|booking-safety-notice/)
+  assert.match(strip, /announcement-messages/)
+  assert.match(html, /<div class="portal-skyline"[\s\S]*?src="\/assets\/kuwait-skyline-v1.webp"/)
+  assert.match(css, /animation: announcement-scroll 65s linear infinite/)
+  assert.match(css, /animation-play-state: paused/)
+  assert.match(css, /prefers-reduced-motion: reduce[\s\S]*?announcement-track\.is-running/)
+  assert.match(css, /linear-gradient\(145deg, #040a07 0%, #07130d 48%, #030806 100%\)/)
+  const classes=()=> {
+    const set=new Set()
+    return {add: c=>set.add(c), remove:c=>set.delete(c), contains:c=>set.has(c),
+      toggle:c=>set.has(c)?(set.delete(c),false):(set.add(c),true)}
+  }
+  const copy={classList:classes(), attrs:{}, setAttribute(k,v){this.attrs[k]=v}}
+  const track={classList:classes(),querySelector:()=>({cloneNode:()=>copy}),appendChild(node){this.copy=node}}
+  const toggle={classList:classes(),attrs:{},setAttribute(k,v){this.attrs[k]=v},addEventListener(event,fn){this[event]=fn}}
+  const window={addEventListener(){}}
+  runInNewContext(js.replace("window.addEventListener('DOMContentLoaded'", "window.announcements = initializeAnnouncements; window.addEventListener('DOMContentLoaded'"), {
+    window,document:{getElementById:id=>id==='announcement-track'?track:toggle}
+  })
+  window.announcements()
+  assert.equal(track.copy.attrs['aria-hidden'],'true')
+  assert.ok(track.classList.contains('is-running'))
+  toggle.click()
+  assert.equal(toggle.attrs['aria-pressed'],'true')
+  assert.ok(track.classList.contains('is-paused'))
+  toggle.click()
+  assert.equal(toggle.attrs['aria-pressed'],'false')
+  assert.ok(!track.classList.contains('is-paused'))
 })
 
 test('customer PDFs render inside the page with a local PDF.js worker', async () => {

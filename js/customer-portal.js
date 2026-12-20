@@ -1,6 +1,25 @@
 (() => {
   'use strict';
 
+  function initializeAnnouncements() {
+    const track = document.getElementById('announcement-track');
+    const toggle = document.getElementById('announcement-toggle');
+    const messages = track?.querySelector('.announcement-messages');
+    if (!track || !toggle || !messages) return;
+    const copy = messages.cloneNode(true);
+    copy.classList.add('announcement-copy');
+    copy.setAttribute('aria-hidden', 'true');
+    track.appendChild(copy);
+    track.classList.add('is-running');
+    toggle.classList.remove('hidden');
+    toggle.addEventListener('click', () => {
+      const paused = track.classList.toggle('is-paused');
+      toggle.setAttribute('aria-pressed', String(paused));
+      toggle.textContent = paused ? '▶' : 'Ⅱ';
+      toggle.title = paused ? 'استئناف حركة الإعلانات' : 'إيقاف حركة الإعلانات';
+    });
+  }
+
   class CustomerPortal {
     constructor() {
       this.config = null;
@@ -330,6 +349,7 @@
   }
 
   window.addEventListener('DOMContentLoaded', () => {
+    initializeAnnouncements();
     window.customerPortal = new CustomerPortal();
   });
 })();

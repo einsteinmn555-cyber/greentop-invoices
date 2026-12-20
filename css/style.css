@@ -622,3 +622,159 @@ button {
  .policy-link {padding-block:4px;min-height:44px;}
  .portal-footer {min-height:26px;}
 }
+
+/* Approved Kuwait landmarks and a compact independent announcement strip. */
+.portal-skyline {
+  display: flex;
+  height: 88px;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 12px 0;
+  overflow: hidden;
+}
+
+.portal-skyline img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: 100%;
+  object-fit: contain;
+  mix-blend-mode: screen;
+  filter: contrast(1.24) brightness(1.03);
+}
+
+.portal-announcements {
+  display: flex;
+  align-items: stretch;
+  margin: 7px 18px 0;
+  overflow: hidden;
+  border: 1px solid #643046;
+  border-radius: 7px;
+  background: #070d09;
+}
+
+.announcement-toggle {
+  flex: 0 0 32px;
+  padding: 0;
+  border: 0;
+  border-inline-start: 1px solid rgba(255,255,255,.1);
+  color: #deebe0;
+  background: transparent;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.announcement-toggle:focus-visible {
+  outline: 2px solid #a6f58c;
+  outline-offset: 1px;
+}
+
+.announcement-viewport {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  direction: rtl;
+}
+
+.announcement-messages {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  list-style: none;
+  margin: 0;
+  padding: 4px 12px;
+  color: #f0f8ed;
+  font-size: 0.83rem;
+  font-weight: 600;
+  line-height: 1.7;
+}
+
+.announcement-messages li {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.announcement-messages li::after {
+  content: '';
+  width: 4px;
+  height: 4px;
+  flex: 0 0 4px;
+  border-radius: 50%;
+  background: #9fbd99;
+}
+
+.announcement-track.is-running {
+  display: flex;
+  width: max-content;
+  animation: announcement-scroll 65s linear infinite;
+}
+
+.announcement-track.is-running .announcement-messages {
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  gap: 15px;
+  padding-inline: 7.5px;
+  white-space: nowrap;
+}
+
+.announcement-track.is-paused {
+  animation-play-state: paused;
+}
+
+@keyframes announcement-scroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(50%); }
+}
+
+.booking-safety-notice {
+  margin: 0 18px 14px;
+  padding: 13px 16px 15px;
+  border: 1px solid #704052;
+  border-radius: 13px;
+  background: #20151a;
+  color: #fff5e8;
+  text-align: center;
+  line-height: 1.7;
+}
+
+.booking-safety-notice h2 {
+  margin: 0 0 6px;
+  color: #ffd78b;
+  font-size: clamp(.9rem, 3.6vw, 1.04rem);
+  font-weight: 700;
+}
+
+.booking-safety-notice p {
+  margin: 0;
+  font-size: .85rem;
+}
+
+.booking-safety-numbers {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  margin: 5px 0 9px;
+  color: #ffd78b;
+  font-family: Tahoma, Arial, sans-serif;
+  font-size: 1.23rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.32;
+  letter-spacing: .045em;
+}
+
+@media (max-width: 520px) {
+  .portal-skyline { height: 78px; }
+  .portal-announcements { margin-inline: 12px; }
+  .booking-safety-notice { margin-inline: 12px; padding-inline: 12px; }
+}
+
+/* Reduced-motion readers see the complete announcements without a moving strip. */
+@media (prefers-reduced-motion: reduce) {
+  .announcement-track.is-running { display: block; width: auto; animation: none !important; }
+  .announcement-track.is-running .announcement-messages { flex-wrap: wrap; justify-content: center; white-space: normal; padding-inline: 12px; }
+  .announcement-track .announcement-copy, .announcement-toggle { display: none !important; }
+}
