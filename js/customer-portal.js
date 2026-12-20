@@ -2,15 +2,16 @@
   'use strict';
 
   function initializeAnnouncements() {
+    const panel = document.getElementById('portal-announcements');
+    const viewport = document.getElementById('announcement-viewport');
     const track = document.getElementById('announcement-track');
     const toggle = document.getElementById('announcement-toggle');
     const messages = track?.querySelector('.announcement-messages');
-    if (!track || !toggle || !messages) return;
-    const copy = messages.cloneNode(true);
-    copy.classList.add('announcement-copy');
-    copy.setAttribute('aria-hidden', 'true');
-    track.appendChild(copy);
-    track.classList.add('is-running');
+    const config = window.GREENTOP_CONFIG;
+    if (!panel || !viewport || !track || !toggle || !messages || !config?.SUPABASE_URL || !config?.SUPABASE_ANON_KEY) return;
+    let lastSignature = null;
+    let copy = null;
+    let loading = false;
     toggle.classList.remove('hidden');
     toggle.addEventListener('click', () => {
       const paused = track.classList.toggle('is-paused');
@@ -18,6 +19,68 @@
       toggle.textContent = paused ? '▶' : 'Ⅱ';
       toggle.title = paused ? 'استئناف حركة الإعلانات' : 'إيقاف حركة الإعلانات';
     });
+    function sizeTrack() {
+      if (!copy || panel.classList.contains('hidden')) return;
+      const width = Math.ceil(viewport.clientWidth);
+      messages.style.minWidth = copy.style.minWidth = width + 'px';
+      track.style.animationDuration = Math.max(10, messages.scrollWidth / 30) + 's';
+    }
+    function renderAnnouncements(row) {
+      const lines = row?.enabled === true && typeof row.message_text === 'string'
+        ? row.message_text.split(/\r?\n/).map(line => line.trim()).filter(Boolean).slice(0, 12) : [];
+      const signature = JSON.stringify(lines);
+      if (signature === lastSignature) return;
+      lastSignature = signature;
+      copy?.remove();
+      copy = null;
+      track.classList.remove('is-running');
+      messages.replaceChildren();
+      panel.classList.toggle('hidden', !lines.length);
+      if (!lines.length) return;
+      for (const line of lines) {
+        const item = document.createElement('li');
+        item.textContent = line;
+        messages.appendChild(item);
+      }
+      copy = messages.cloneNode(true);
+      copy.classList.add('announcement-copy');
+      copy.setAttribute('aria-hidden', 'true');
+      track.appendChild(copy);
+      track.classList.add('is-running');
+      sizeTrack();
+    }
+    async function refreshAnnouncements() {
+      if (loading || document.hidden) return;
+      loading = true;
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), 8000);
+      try {
+        const url = new URL('/rest/v1/portal_announcements', config.SUPABASE_URL);
+        url.searchParams.set('id', 'eq.1');
+        url.searchParams.set('select', 'enabled,message_text');
+        const response = await fetch(url, {
+          headers: { apikey: config.SUPABASE_ANON_KEY },
+          cache: 'no-store',
+          credentials: 'omit',
+          referrerPolicy: 'no-referrer',
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error('announcement_request_failed');
+        const rows = await response.json();
+        if (!Array.isArray(rows)) throw new Error('announcement_response_invalid');
+        renderAnnouncements(rows[0] || null);
+      } catch (error) {
+        // A temporary outage must not prevent invoice viewing or replace an editor's settings.
+        console.warn('Announcement refresh failed:', error.message);
+      } finally {
+        window.clearTimeout(timer);
+        loading = false;
+      }
+    }
+    window.addEventListener('resize', sizeTrack);
+    document.addEventListener('visibilitychange', refreshAnnouncements);
+    window.setInterval(refreshAnnouncements, 60000);
+    refreshAnnouncements();
   }
 
   class CustomerPortal {
@@ -349,7 +412,7 @@
   }
 
   window.addEventListener('DOMContentLoaded', () => {
-    initializeAnnouncements();
     window.customerPortal = new CustomerPortal();
+    initializeAnnouncements();
   });
 })();

@@ -340,6 +340,26 @@
               <div id="quick-invoice-list" class="invoice-list quick-invoice-list hidden" aria-live="polite" aria-busy="false"></div>
             </section>
 
+            <section class="panel announcement-admin-panel" aria-label="إدارة شريط الإعلانات">
+              <button id="announcement-editor-button" class="announcement-editor-button" type="button" aria-controls="announcement-editor-form" aria-expanded="false">
+                <span>إدارة شريط الإعلانات</span>
+                <span class="announcement-editor-chevron" aria-hidden="true">⌄</span>
+              </button>
+              <form id="announcement-editor-form" class="announcement-editor-form hidden">
+                <div class="field">
+                  <label for="announcement-editor-text">عبارات الشريط</label>
+                  <textarea id="announcement-editor-text" rows="6" maxlength="2000" placeholder="اكتب كل إعلان في سطر مستقل" disabled></textarea>
+                  <small>كل سطر إعلان مستقل؛ حتى 12 عبارة، وبحد أقصى 160 حرفًا لكل عبارة.</small>
+                </div>
+                <label class="announcement-enabled-label" for="announcement-editor-enabled">
+                  <input id="announcement-editor-enabled" type="checkbox" disabled>
+                  إظهار الشريط للعملاء
+                </label>
+                <button id="announcement-editor-save" class="primary-button" type="submit" disabled>حفظ ونشر الإعلانات</button>
+                <p id="announcement-editor-status" role="status" aria-live="polite"></p>
+              </form>
+            </section>
+
             <section class="panel" id="invoice-generator" aria-label="إصدار فاتورة إلكترونية"></section>
             <div class="dashboard-grid">
               <section class="panel" aria-labelledby="upload-title">
@@ -430,6 +450,8 @@
         this.toggleQuickSearch(panel?.classList.contains('hidden'));
       });
       document.getElementById('quick-search-close')?.addEventListener('click', () => this.toggleQuickSearch(false));
+      document.getElementById('announcement-editor-button')?.addEventListener('click', () => this.toggleAnnouncementEditor());
+      document.getElementById('announcement-editor-form')?.addEventListener('submit', (event) => this.saveAnnouncementEditor(event));
       document.getElementById('quick-search-panel')?.addEventListener('keydown', (event) => {
         if (event.key === 'Escape') {
           event.preventDefault();
@@ -445,6 +467,68 @@
       });
       picker?.addEventListener('dragleave', () => picker.classList.remove('is-dragging'));
       picker?.addEventListener('drop', (event) => this.handleFileDrop(event));
+    }
+
+    async toggleAnnouncementEditor() {
+      const form = document.getElementById('announcement-editor-form');
+      const button = document.getElementById('announcement-editor-button');
+      if (!form || !button) return;
+      const open = form.classList.contains('hidden');
+      form.classList.toggle('hidden', !open);
+      button.setAttribute('aria-expanded', String(open));
+      if (!open || form.dataset.loaded === 'true' || form.dataset.loading === 'true') return;
+      const input = document.getElementById('announcement-editor-text');
+      const enabled = document.getElementById('announcement-editor-enabled');
+      const save = document.getElementById('announcement-editor-save');
+      const status = document.getElementById('announcement-editor-status');
+      form.dataset.loading = 'true';
+      status.textContent = 'جارٍ تحميل الإعلانات المحفوظة…';
+      try {
+        const {data, error} = await this.supabase.from('portal_announcements')
+          .select('enabled,message_text').eq('id', 1).single();
+        if (error || !data) throw error || new Error('missing announcements');
+        input.value = data.message_text || '';
+        enabled.checked = data.enabled === true;
+        form.dataset.loaded = 'true';
+        input.disabled = enabled.disabled = save.disabled = false;
+        status.textContent = '';
+      } catch (error) {
+        status.textContent = 'تعذّر تحميل الإعلانات. أغلق القسم وافتحه من جديد للمحاولة.';
+      } finally {
+        form.dataset.loading = 'false';
+      }
+    }
+
+    async saveAnnouncementEditor(event) {
+      event.preventDefault();
+      const form = document.getElementById('announcement-editor-form');
+      const input = document.getElementById('announcement-editor-text');
+      const enabled = document.getElementById('announcement-editor-enabled');
+      const save = document.getElementById('announcement-editor-save');
+      const status = document.getElementById('announcement-editor-status');
+      if (!form || form.dataset.loaded !== 'true' || !input || !enabled || !save || !status || save.disabled) return;
+      const lines = input.value.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+      const messageText = lines.join('\n');
+      const active = enabled.checked;
+      if (lines.length > 12 || lines.some(line => Array.from(line).length > 160) || Array.from(messageText).length > 2000 || (active && !lines.length)) {
+        status.textContent = active && !lines.length ? 'اكتب عبارة واحدة على الأقل أو أوقف ظهور الشريط.' : 'راجع طول العبارات: حتى 12 سطرًا، وبحد أقصى 160 حرفًا لكل سطر.';
+        return;
+      }
+      input.disabled = enabled.disabled = save.disabled = true;
+      status.textContent = 'جارٍ الحفظ والنشر…';
+      try {
+        const {data, error} = await this.supabase.from('portal_announcements')
+          .update({enabled: active, message_text: messageText}).eq('id', 1)
+          .select('enabled,message_text').single();
+        if (error || !data || data.enabled !== active || data.message_text !== messageText) throw error || new Error('announcement save unverified');
+        input.value = data.message_text;
+        status.textContent = active ? 'تم الحفظ والنشر. يظهر التحديث للعملاء تلقائيًا.' : 'تم إيقاف الشريط وحفظ النصوص لاستعادتها متى أردت.';
+        this.showToast('تم حفظ إعدادات شريط الإعلانات.', 'success');
+      } catch (error) {
+        status.textContent = 'تعذّر الحفظ، ولم يتم تأكيد النشر. حاول مرة أخرى.';
+      } finally {
+        input.disabled = enabled.disabled = save.disabled = false;
+      }
     }
 
     toggleQuickSearch(open) {

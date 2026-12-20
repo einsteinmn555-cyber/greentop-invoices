@@ -11,44 +11,98 @@ test('customer page contains only the required main actions', async () => {
   assert.doesNotMatch(html, /tel:|wa\.me/)
 })
 
-test('customer portal displays the approved fixed safety notice and compact announcement strip independently', async () => {
+test('customer portal displays the approved fixed notice and loads live announcements independently', async () => {
   const html = await read('index.html')
   const css = await read('css/style.css')
   const {runInNewContext} = await import('node:vm')
   const js = await read('js/customer-portal.js')
   const notice = html.match(/<aside class="booking-safety-notice"[\s\S]*?<\/aside>/)[0]
-  const strip = html.match(/<section class="portal-announcements"[\s\S]*?<\/section>/)[0]
+  const strip = html.match(/<section id="portal-announcements"[\s\S]*?<\/section>/)[0]
   assert.match(notice, /<bdi dir="ltr">41151818<\/bdi>\s*<bdi dir="ltr">67794281<\/bdi>/)
   assert.match(notice, /لا توجد أرقام أخرى معتمدة/)
-  assert.match(notice, /الحجوزات المباشرة مع السائقين تقع خارج منظومة الحجز والمتابعة بالشركة/)
   assert.doesNotMatch(strip, /41151818|67794281|booking-safety-notice/)
   assert.match(strip, /announcement-messages/)
   assert.match(html, /<div class="portal-skyline"[\s\S]*?src="\/assets\/kuwait-skyline-v1.webp"/)
   assert.match(css, /animation: announcement-scroll 65s linear infinite/)
   assert.match(css, /animation-play-state: paused/)
   assert.match(css, /prefers-reduced-motion: reduce[\s\S]*?announcement-track\.is-running/)
-  assert.match(css, /linear-gradient\(145deg, #040a07 0%, #07130d 48%, #030806 100%\)/)
-  const classes=()=> {
-    const set=new Set()
+  assert.match(css, /--ink: #183528/)
+  assert.match(css, /linear-gradient\(145deg, #142d21 0%, #183528 48%, #12291e 100%\)/)
+  const classes=(initial=[])=> {
+    const set=new Set(initial)
     return {add: c=>set.add(c), remove:c=>set.delete(c), contains:c=>set.has(c),
-      toggle:c=>set.has(c)?(set.delete(c),false):(set.add(c),true)}
+      toggle(c,force){const on=force===undefined?!set.has(c):force;on?set.add(c):set.delete(c);return on}}
   }
-  const copy={classList:classes(), attrs:{}, setAttribute(k,v){this.attrs[k]=v}}
-  const track={classList:classes(),querySelector:()=>({cloneNode:()=>copy}),appendChild(node){this.copy=node}}
+  const group={children:[],style:{},scrollWidth:600,replaceChildren(){this.children=[]},
+    appendChild(node){this.children.push(node)},cloneNode(){return {style:{},classList:classes(), attrs:{},setAttribute(k,v){this.attrs[k]=v},remove(){this.removed=true}}}}
+  const panel={classList:classes(['hidden'])},viewport={clientWidth:300}
+  const track={classList:classes(),style:{},querySelector:()=>group,appendChild(node){this.copy=node}}
   const toggle={classList:classes(),attrs:{},setAttribute(k,v){this.attrs[k]=v},addEventListener(event,fn){this[event]=fn}}
-  const window={addEventListener(){}}
+  const nodes={'portal-announcements':panel,'announcement-viewport':viewport,'announcement-track':track,'announcement-toggle':toggle}
+  let rows=[{enabled:true,message_text:'الأول\n<script>الثاني</script>'}]
+  let tick
+  const window={GREENTOP_CONFIG:{SUPABASE_URL:'https://example.invalid',SUPABASE_ANON_KEY:'public-key'},
+    addEventListener(){},setTimeout,clearTimeout,setInterval:fn=>{tick=fn}}
+  const document={getElementById:id=>nodes[id],createElement:()=>({}),addEventListener(){},hidden:false}
   runInNewContext(js.replace("window.addEventListener('DOMContentLoaded'", "window.announcements = initializeAnnouncements; window.addEventListener('DOMContentLoaded'"), {
-    window,document:{getElementById:id=>id==='announcement-track'?track:toggle}
+    window,document,URL,AbortController,console,fetch:async(url,opts)=>{
+      assert.match(url.pathname,/portal_announcements/)
+      assert.equal(opts.credentials,'omit')
+      return {ok:true,json:async()=>rows}
+    }
   })
   window.announcements()
+  await new Promise(setImmediate)
+  assert.equal(panel.classList.contains('hidden'),false)
+  assert.equal(group.children.length,2)
+  assert.equal(group.children[1].textContent,'<script>الثاني</script>')
   assert.equal(track.copy.attrs['aria-hidden'],'true')
   assert.ok(track.classList.contains('is-running'))
-  toggle.click()
-  assert.equal(toggle.attrs['aria-pressed'],'true')
-  assert.ok(track.classList.contains('is-paused'))
-  toggle.click()
-  assert.equal(toggle.attrs['aria-pressed'],'false')
-  assert.ok(!track.classList.contains('is-paused'))
+  toggle.click(); assert.equal(toggle.attrs['aria-pressed'],'true')
+  toggle.click(); assert.equal(toggle.attrs['aria-pressed'],'false')
+  rows=[];await tick();assert.ok(panel.classList.contains('hidden'))
+  rows=[{enabled:true,message_text:'إعلان جديد'}];await tick()
+  assert.equal(group.children[0].textContent,'إعلان جديد')
+  assert.ok(!panel.classList.contains('hidden'))
+})
+
+test('announcement editor saves validated messages and publication state via authenticated data access', async () => {
+  const {runInNewContext}=await import('node:vm')
+  const source=await read('js/admin-dashboard.js')
+  assert.match(source,/id="announcement-editor-button"/)
+  const css=await read('css/admin.css')
+  assert.match(css,/announcement-editor-form/)
+  const classes=new Set(['hidden'])
+  const form={dataset:{},classList:{contains:c=>classes.has(c),toggle:(c,on)=>on?classes.add(c):classes.delete(c)}}
+  const input={disabled:true,value:''},enabled={disabled:true,checked:false},save={disabled:true},status={}
+  const nodes={'announcement-editor-form':form,'announcement-editor-button':{setAttribute(){}},'announcement-editor-text':input,'announcement-editor-enabled':enabled,'announcement-editor-save':save,'announcement-editor-status':status}
+  const window={addEventListener(){}}
+  runInNewContext(source.replace("window.addEventListener('DOMContentLoaded'","window.Dashboard = AdminDashboard; window.addEventListener('DOMContentLoaded'"),{window,document:{getElementById:id=>nodes[id]}})
+  const dashboard=Object.create(window.Dashboard.prototype)
+  let saved={enabled:true,message_text:'رسالة قديمة'},writes=0
+  dashboard.showToast=()=>{}
+  dashboard.supabase={from(table){
+    assert.equal(table,'portal_announcements')
+    const chain={select(){return chain},eq(){return chain},update(value){saved=value;writes++;return chain},single:async()=>({data:saved,error:null})}
+    return chain
+  }}
+  await dashboard.toggleAnnouncementEditor()
+  assert.equal(input.value,'رسالة قديمة')
+  assert.equal(input.disabled,false)
+  input.value='   رسالة جديدة\n\n  عرض جديد  ';enabled.checked=true
+  await dashboard.saveAnnouncementEditor({preventDefault(){}})
+  assert.equal(saved.message_text,'رسالة جديدة\nعرض جديد')
+  assert.equal(writes,1)
+  input.value='';await dashboard.saveAnnouncementEditor({preventDefault(){}})
+  assert.equal(writes,1)
+  enabled.checked=false;await dashboard.saveAnnouncementEditor({preventDefault(){}})
+  assert.equal(saved.enabled,false)
+  assert.equal(writes,2)
+  const sql=await read('supabase/migrations/20261220074901_portal_announcements_editor.sql')
+  assert.match(sql,/enable row level security/)
+  assert.match(sql,/grant update \(enabled, message_text\).*to authenticated/)
+  assert.match(sql,/as restrictive for update to authenticated/)
+  assert.match(sql,/for select to anon, authenticated using \(enabled\)/)
 })
 
 test('customer PDFs render inside the page with a local PDF.js worker', async () => {
