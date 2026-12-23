@@ -307,7 +307,7 @@ test('subscription layout preserves common stamp, verification and policy with t
 
 test('subscription watermark follows page coordinates even inside scaled panels', async () => {
   const source = await read('js/invoice-generator.js')
-  assert.match(source, /c\.clip\(\);\s*c\.setTransform\(2,0,0,2,0,0\)/)
+  assert.match(source, /c\.clip\(\);\s*c\.setTransform\(pageScale,0,0,pageScale,pageX,pageY\)/)
   assert.match(source, /markPanel\(x,y,w,h,true\)/)
   assert.match(source, /markPanel\(28,pos,944,h-2\)/)
   assert.match(source, /markPanel\(30,pos\+3,940,h-6,false,11\)/)
@@ -322,9 +322,9 @@ test('subscription export keeps a single portrait A4 page', async () => {
   const source = await read('js/invoice-generator.js')
   runInNewContext(source, { window, atob, TextEncoder, File })
   assert.match(source, /if\(scale<\.58\)throw Error\('المحتوى أطول من مساحة صفحة واحدة/)
-  assert.match(source, /page\.dataset\.paper='a4'/)
+  assert.match(source, /canvas\.dataset\.paper='a4'/)
   // Test the PDF page structure independently of device-specific canvas rendering.
-  const stub = {width:2000, height:2829, dataset:{paper:'a4'}, toDataURL:()=> 'data:image/jpeg;base64,/9j/2Q=='}
+  const stub = {width:3307, height:4677, dataset:{paper:'a4'}, toDataURL:()=> 'data:image/jpeg;base64,/9j/2Q=='}
   const pdf = await window.GreenTopInvoiceGenerator.pdfFromCanvas(stub,'preview').text()
   assert.equal((pdf.match(/\/Type \/Page\b/g)||[]).length,1)
   assert.match(pdf,/\/Count 1\b/)
@@ -466,7 +466,7 @@ test('printed fields are conditional in all three templates, including entered z
   for (const [data,absent] of examples){
     rendered.length=0
     const blank=await renderInvoice(validate({...data,vehicle:'  ',notes:'  ',payment:'  '}),'https://www.greentaxikw.com')
-    assert.equal(blank.width,2000);assert.equal(blank.height,2829)
+    assert.equal(blank.width,3307);assert.equal(blank.height,4677)
     for(const label of absent)assert.ok(!rendered.includes(label),data.type+' unexpectedly printed '+label)
     if(data.type==='subscription')assert.ok(!rendered.some(s=>s.includes('قد تتبدل السيارة')),'notice must not reserve an empty vehicle row')
     const filled={...data,vehicle:'Example Vehicle',notes:'Example notes',payment:'Card',status:'partial',paid:'10',paymentDate:'2026-12-19'}
@@ -476,7 +476,7 @@ test('printed fields are conditional in all three templates, including entered z
     if(data.type==='subscription')Object.assign(filled,{stops:'Example stop | Example English | 5:00 PM',destinationTime:'9:00 PM'})
     rendered.length=0
     const complete=await renderInvoice(validate(filled),'https://www.greentaxikw.com')
-    assert.equal(complete.width,2000);assert.equal(complete.height,2829)
+    assert.equal(complete.width,3307);assert.equal(complete.height,4677)
     for(const label of absent)assert.ok(rendered.includes(label),data.type+' missing '+label)
     assert.ok(rendered.includes('10.000 K.D'))
     assert.ok(rendered.includes('Example notes'))
@@ -494,7 +494,7 @@ test('printed fields are conditional in all three templates, including entered z
   for(const type of ['rental','subscription','trip']){
     rendered.length=0
     const page=await renderInvoice(validate({type,number:'MINIMAL'}),'https://www.greentaxikw.com')
-    assert.equal(page.width,2000);assert.equal(page.height,2829)
+    assert.equal(page.width,3307);assert.equal(page.height,4677)
     for(const label of ['Customer','Client No.','Payment Date','Vehicle','Pickup Point','Subscription Period','Subscription Route','Rental Fee','Subscription Fee','Total Amount','UNPAID','PAID IN','NOT PAID','IN FULL','undefined','NaN K.D'])assert.ok(!rendered.includes(label),type+' unexpectedly printed '+label)
   }
   for(const data of [
@@ -517,7 +517,7 @@ test('printed fields are conditional in all three templates, including entered z
     for(const status of ['unpaid','partial','paid']){
       rendered.length=0
       const page=await renderInvoice(validate({...sample,status,payment:'نقدًا / Cash',paid:10}),'https://www.greentaxikw.com')
-      assert.equal(page.width,2000);assert.equal(page.height,2829)
+      assert.equal(page.width,3307);assert.equal(page.height,4677)
       assert.equal(rendered.filter(v=>v===welcome).length,status==='paid'?0:1)
       assert.equal(rendered.includes('PAID IN'),status==='paid')
       assert.equal(rendered.includes('FULL'),status==='paid')
@@ -778,4 +778,28 @@ test('every applicable invoice field appears exactly once in progressive form st
   assert.equal(steps.at(-1)[0],'notes')
   assert.ok(steps.every(step=>step[2].length>0))
  }
+})
+
+test('higher-resolution A4 export and petrol rental palette preserve payment seal colors', async()=>{
+ const {runInNewContext}=await import('node:vm'),window={}
+ const source=await read('js/invoice-generator.js')
+ runInNewContext(source,{window,atob,TextEncoder,File})
+ const {rentalPalette,paymentSealPalettes,pdfFromCanvas}=window.GreenTopInvoiceGenerator
+ assert.equal(rentalPalette.accent,'#123C50')
+ assert.equal(paymentSealPalettes.incomplete.face1,'#760D29')
+ assert.equal(paymentSealPalettes.paid.face1,'#E2FF89')
+ const lum=hex=>{
+  const v=hex.slice(1).match(/../g).map(n=>parseInt(n,16)/255)
+  return v.map((n,i)=>(n<=.04045?n/12.92:((n+.055)/1.055)**2.4)*[.2126,.7152,.0722][i]).reduce((a,b)=>a+b,0)
+ }
+ for(const paper of [rentalPalette.paper,rentalPalette.rowLight,rentalPalette.rowDeep,rentalPalette.schedule]){
+  assert.ok((lum(paper)+.05)/(lum(rentalPalette.value)+.05)>7)
+  assert.ok((lum(paper)+.05)/(lum(rentalPalette.accent)+.05)>7)
+ }
+ let quality
+ const file=await pdfFromCanvas({width:3307,height:4677,dataset:{paper:'a4'},toDataURL(m,q){assert.equal(m,'image/jpeg');quality=q;return 'data:image/jpeg;base64,/9j/2Q=='}},'DEMO').text()
+ assert.equal(quality,.98)
+ assert.match(file,/\/Width 3307 \/Height 4677/)
+ assert.match(file,/\/MediaBox \[0 0 595\.28 841\.89\]/)
+ assert.match(source,/A4_WIDTH=3307,A4_HEIGHT=4677/)
 })

@@ -47,7 +47,7 @@
 .gen-step-customer { --step-heading:#324d65; --step-body:#223548; --step-field:#30465b; --step-control:#182c3b; }
 .gen-step-route { --step-heading:#1c5143; --step-body:#1a382f; --step-field:#2b4a3e; --step-control:#142b23; }
 .gen-step-schedule { --step-heading:#55462a; --step-body:#3a3021; --step-field:#50412d; --step-control:#2a2318; }
-.gen-step-payment { --step-heading:#663647; --step-body:#422832; --step-field:#573541; --step-control:#341d26; }
+.gen-step-payment { --step-heading:#2D5058; --step-body:#20383E; --step-field:#2B4950; --step-control:#162E33; }
 .gen-step-notes { --step-heading:#4b375c; --step-body:#34263e; --step-field:#493653; --step-control:#291f32; }
 .gen-step summary, .gen-draft-section summary {
   display: flex;
