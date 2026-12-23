@@ -311,7 +311,6 @@
             <section class="page-intro">
               <div>
                 <h2>الفواتير</h2>
-                <p>أنشئ فاتورة من قالب أو ارفع ملفًا وانسخ رابط العميل.</p>
               </div>
               <div class="stats" aria-label="ملخص الفواتير">
                 <div class="stat-chip">
@@ -340,11 +339,24 @@
               <div id="quick-invoice-list" class="invoice-list quick-invoice-list hidden" aria-live="polite" aria-busy="false"></div>
             </section>
 
-            <section class="panel announcement-admin-panel" aria-label="إدارة شريط الإعلانات">
-              <button id="announcement-editor-button" class="announcement-editor-button" type="button" aria-controls="announcement-editor-form" aria-expanded="false">
-                <span>إدارة شريط الإعلانات</span>
-                <span class="announcement-editor-chevron" aria-hidden="true">⌄</span>
+            <nav class="workspace-nav" aria-label="أقسام لوحة الإدارة">
+              <button class="workspace-button workspace-list" type="button" data-workspace="saved" aria-controls="saved-workspace" aria-expanded="true">
+                ${ICONS.file}<span>الفواتير المحفوظة</span><span class="workspace-chevron" aria-hidden="true">⌄</span>
               </button>
+              <button class="workspace-button workspace-create" type="button" data-workspace="create" aria-controls="invoice-generator" aria-expanded="false">
+                ${ICONS.file}<span>إصدار فاتورة</span><span class="workspace-chevron" aria-hidden="true">⌄</span>
+              </button>
+              <button class="workspace-button workspace-drafts" type="button" data-workspace="drafts" aria-controls="invoice-generator" aria-expanded="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H5v16h14v-4M13 4l5 5M9 15l1-4 7-7 4 4-7 7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>المسودات</span><span class="workspace-chevron" aria-hidden="true">⌄</span>
+              </button>
+              <button class="workspace-button workspace-upload" type="button" data-workspace="upload" aria-controls="upload-workspace" aria-expanded="false">
+                ${ICONS.upload}<span>رفع ملف</span><span class="workspace-chevron" aria-hidden="true">⌄</span>
+              </button>
+              <button id="announcement-editor-button" class="workspace-button workspace-announce" type="button" data-workspace="announce" aria-controls="announcement-editor-form" aria-expanded="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h5l10-5v16L8 15H3zM8 15l2 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg><span>الإعلانات</span><span class="workspace-chevron" aria-hidden="true">⌄</span>
+              </button>
+            </nav>
+            <section class="panel announcement-admin-panel workspace-panel" id="announce-workspace" aria-label="إدارة شريط الإعلانات" hidden>
               <form id="announcement-editor-form" class="announcement-editor-form hidden">
                 <div class="field">
                   <label for="announcement-editor-text">عبارات الشريط</label>
@@ -360,9 +372,8 @@
               </form>
             </section>
 
-            <section class="panel" id="invoice-generator" aria-label="إصدار فاتورة إلكترونية"></section>
-            <div class="dashboard-grid">
-              <section class="panel" aria-labelledby="upload-title">
+            <section class="panel workspace-panel" id="invoice-generator" aria-label="إصدار فاتورة إلكترونية" hidden></section>
+              <section class="panel workspace-panel" id="upload-workspace" aria-labelledby="upload-title" hidden>
                 <div class="panel-heading">
                   <h3 id="upload-title">رفع فاتورة جديدة</h3>
                   <p>تُحفظ الفاتورة بصورة خاصة ولا تُفتح إلا من رابطها.</p>
@@ -398,7 +409,7 @@
                 </form>
               </section>
 
-              <section class="panel" aria-labelledby="list-title">
+              <section class="panel workspace-panel" id="saved-workspace" aria-labelledby="list-title">
                 <div class="panel-heading">
                   <h3 id="list-title">الفواتير المحفوظة</h3>
                   <p>يمكنك نسخ الرابط أو إيقافه أو حذف الفاتورة.</p>
@@ -421,7 +432,6 @@
                   </div>
                 </div>
               </section>
-            </div>
           </div>
         </div>
       `;
@@ -430,7 +440,8 @@
       if (adminEmail) adminEmail.textContent = this.user?.email || '';
 
       this.bindDashboardEvents();
-      window.GreenTopInvoiceGenerator?.mount(this);
+      this.activeWorkspace = "saved";
+      this.generatorMounted = false;
     }
 
     bindDashboardEvents() {
@@ -450,7 +461,9 @@
         this.toggleQuickSearch(panel?.classList.contains('hidden'));
       });
       document.getElementById('quick-search-close')?.addEventListener('click', () => this.toggleQuickSearch(false));
-      document.getElementById('announcement-editor-button')?.addEventListener('click', () => this.toggleAnnouncementEditor());
+      document.querySelectorAll('[data-workspace]').forEach(button => {
+        button.addEventListener('click', () => this.openWorkspace(button.dataset.workspace));
+      });
       document.getElementById('announcement-editor-form')?.addEventListener('submit', (event) => this.saveAnnouncementEditor(event));
       document.getElementById('quick-search-panel')?.addEventListener('keydown', (event) => {
         if (event.key === 'Escape') {
@@ -467,6 +480,40 @@
       });
       picker?.addEventListener('dragleave', () => picker.classList.remove('is-dragging'));
       picker?.addEventListener('drop', (event) => this.handleFileDrop(event));
+    }
+
+    openWorkspace(name) {
+      const panels = { saved: 'saved-workspace', create: 'invoice-generator', drafts: 'invoice-generator', upload: 'upload-workspace', announce: 'announce-workspace' };
+      if (!Object.hasOwn(panels, name)) return;
+      // Reopening a section never rebuilds its form or erases in-progress data.
+      if (this.activeWorkspace === name && name !== 'saved') name = 'saved';
+      const editor = document.getElementById('announcement-editor-form');
+      if (name !== 'announce' && editor && !editor.classList.contains('hidden')) {
+        editor.classList.add('hidden');
+      }
+      for (const [key, id] of Object.entries(panels)) {
+        const panel = document.getElementById(id);
+        if (panel) panel.hidden = id !== panels[name];
+      }
+      document.querySelectorAll('[data-workspace]').forEach(button => {
+        button.setAttribute('aria-expanded', String(button.dataset.workspace === name));
+      });
+      this.activeWorkspace = name;
+      if (name === 'create' || name === 'drafts') {
+        const generator = document.getElementById('invoice-generator');
+        if (!this.generatorMounted) {
+          window.GreenTopInvoiceGenerator?.mount(this);
+          this.generatorMounted = true;
+        }
+        generator.dataset.workspaceMode = name;
+        const title = generator.querySelector(".panel-heading h3");
+        if (title) title.textContent = name === "drafts" ? "المسودات" : "إصدار فاتورة إلكترونية";
+        const drafts = document.getElementById('gen-draft-section');
+        if (drafts) drafts.open = name === 'drafts';
+        if (name === 'create') generator.dispatchEvent(new Event('generator-activate'));
+      }
+      if (name === 'announce' && editor?.classList.contains('hidden')) this.toggleAnnouncementEditor();
+      window.scrollTo(0, 0);
     }
 
     async toggleAnnouncementEditor() {

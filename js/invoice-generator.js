@@ -683,9 +683,37 @@ function pdfFromCanvas(canvas,name){
  offsets[4]=len;add('4 0 obj\n<< /Type /XObject /Subtype /Image /Width '+canvas.width+' /Height '+canvas.height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+image.length+' >>\nstream\n');add(image);add('\nendstream\nendobj\n');
  const stream='q\n'+iw+' 0 0 '+ih+' '+ix+' '+iy+' cm\n/Im0 Do\nQ\n';obj(5,'<< /Length '+enc.encode(stream).length+' >>\nstream\n'+stream+'endstream');const start=len;add('xref\n0 6\n0000000000 65535 f \n');for(let i=1;i<=5;i++)add(String(offsets[i]).padStart(10,'0')+' 00000 n \n');add('trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+start+'\n%%EOF\n');return new File(chunks,name+'.pdf',{type:'application/pdf'});
 }
+const stepDefs=[
+  ['service','نوع الخدمة',['rentalKind','subscriptionKind']],
+  ['customer','بيانات العميل والفاتورة',['number','issue','customer','customerGender','phone']],
+  ['route','خط السير والسيارة',['pickup','destination','stops','vehicle']],
+  ['schedule','المواعيد وتفاصيل الخدمة',['start','end','time','endTime','days','pickupTime','destinationTime','passengers','children','bags','coverage']],
+  ['payment','المبلغ والسداد',['duration','quantity','unitPrice','amount','status','paid','payment','paymentDate']],
+  ['notes','ملاحظات إضافية',['notes']]
+ ];
+function invoiceFormSteps(defs){
+ return stepDefs.map(([key,title,ids])=>[key,title,defs.filter(f=>ids.includes(f[0]))]).filter(([, ,items])=>items.length);
+}
 function mount(admin){
  const root=$('invoice-generator');if(!root)return;
- root.innerHTML='<div class="panel-heading"><h3>إصدار فاتورة إلكترونية</h3><p>اختر القالب، أدخل البيانات وراجع الفاتورة قبل اعتمادها.</p></div><div class="generator-body"><div class="field"><label for="gen-type">نوع الفاتورة</label><select id="gen-type"><option value="subscription">2 — الاشتراكات</option><option value="trip">1 — الرحلات والمشاوير</option><option value="rental">3 — تأجير سيارة مع سائق (يومي / بالساعات)</option></select></div><div class="field"><label for="gen-drafts">مسودات جاهزة للمراجعة</label><select id="gen-drafts"><option value="">اختر مسودة</option></select><button id="gen-refresh" class="secondary-button" type="button">تحديث المسودات</button><p id="gen-drafts-status" role="status" style="margin:6px 0 0;font-size:.84rem;line-height:1.5;color:var(--text)">المسودة بيانات فاتورة محفوظة قبل إصدارها.</p></div><form id="gen-form"><div id="gen-fields"></div><button class="primary-button" type="submit">معاينة الفاتورة</button></form><p id="gen-message" role="status"></p><div id="gen-preview" hidden><div id="gen-canvas"></div><button id="gen-approve" class="primary-button" type="button">اعتماد وإصدار الفاتورة</button><button id="gen-edit" class="ghost-button" type="button">تعديل البيانات</button></div></div>';
+ root.innerHTML=`<div class="panel-heading"><h3>إصدار فاتورة إلكترونية</h3></div>
+  <div class="generator-body">
+   <div class="field gen-type-field"><label for="gen-type">اختر الخدمة</label><select id="gen-type"><option value="subscription">الاشتراكات</option><option value="trip">الرحلات والمشاوير</option><option value="rental">تأجير سيارة مع سائق (يومي / بالساعات)</option></select></div>
+   <details class="gen-draft-section" id="gen-draft-section">
+    <summary><span>المسودات الجاهزة للمراجعة</span><span class="gen-draft-count" id="gen-draft-count"></span></summary>
+    <div class="gen-draft-content"><div class="field">
+     <label for="gen-drafts">اختر مسودة</label><select id="gen-drafts"><option value="">اختر مسودة</option></select>
+     <button id="gen-refresh" class="secondary-button" type="button">تحديث المسودات</button>
+     <p id="gen-drafts-status" role="status">المسودة بيانات فاتورة محفوظة قبل إصدارها.</p>
+    </div></div>
+   </details>
+   <form id="gen-form">
+    <div id="gen-fields"></div>
+    <div class="gen-form-actions"><button class="primary-button" type="submit">معاينة الفاتورة</button></div>
+   </form>
+   <p id="gen-message" role="status"></p>
+   <div id="gen-preview" hidden><div id="gen-canvas"></div><button id="gen-approve" class="primary-button" type="button">اعتماد وإصدار الفاتورة</button><button id="gen-edit" class="ghost-button" type="button">تعديل البيانات</button></div>
+  </div>`;
  const form=$('gen-form'),type=$('gen-type'),preview=$('gen-preview'),msg=$('gen-message');let pending=null,draftId=null,drafts=[],busy=false,draftsLoading=false,reservedNumber='',reservationRequest=null;
  const say=(s)=>{msg.textContent=s;};
  async function ensureNumber(){
@@ -703,11 +731,62 @@ function mount(admin){
 
  function resetPreview(){pending=null;preview.hidden=true;$('gen-canvas').replaceChildren();form.hidden=false;type.disabled=false;$('gen-drafts').disabled=false;$('gen-refresh').disabled=false;}
  let autoAmount=true;
+ let completedSteps=new Set();
+ function steps(){return [...form.querySelectorAll('.gen-step')];}
+ function openStep(key,focus=false){
+  for(const step of steps()){
+   step.open=step.dataset.step===key;
+   if(step.open&&focus){
+    const summary=step.querySelector('summary');
+    summary.focus({preventScroll:true});
+    summary.scrollIntoView({block:'start',behavior:'instant'});
+   }
+  }
+ }
+ function markStep(step,complete){
+  const key=step.dataset.step;
+  if(complete)completedSteps.add(key);else completedSteps.delete(key);
+  const mark=step.querySelector('.gen-step-mark');
+  mark.textContent=complete?'✓':'';
+  mark.setAttribute('aria-label',complete?'تمت المراجعة':'');
+ }
+ function buildSteps(defs,activeKey){
+  const available=invoiceFormSteps(defs);
+  $('gen-fields').innerHTML=available.map(([key,title,items],i)=>`<details class="gen-step gen-step-${key}" data-step="${key}">
+   <summary><span>${title}</span><span class="gen-step-mark" aria-label=""></span></summary>
+   <div class="gen-step-content"><div class="gen-step-fields">${items.map(field).join('')}</div>
+   ${i<available.length-1?`<button class="gen-next secondary-button" type="button" data-next="${available[i+1][0]}">التالي</button>`:'<button class="gen-next secondary-button" type="button" data-next="">إنهاء المراجعة</button>'}</div>
+  </details>`).join('');
+  for(const step of steps()){
+   markStep(step,completedSteps.has(step.dataset.step));
+   step.querySelector('summary').addEventListener('click',e=>{
+    e.preventDefault();openStep(step.open?'':step.dataset.step);
+   });
+   step.addEventListener('input',()=>markStep(step,false));
+   step.querySelector('.gen-next').addEventListener('click',e=>{
+    const invalid=[...step.querySelectorAll('input,select,textarea')].find(el=>el.willValidate&&!el.checkValidity());
+    if(invalid){invalid.reportValidity();return;}
+    markStep(step,true);
+    if(e.currentTarget.dataset.next)openStep(e.currentTarget.dataset.next,true);
+    else{openStep('');form.querySelector('[type=submit]').focus();}
+   });
+  }
+  openStep(available.some(([key])=>key===activeKey)?activeKey:available[0]?.[0]);
+ }
+ let firstInvalid=false;
+ form.addEventListener('invalid',e=>{
+  if(firstInvalid)return;
+  firstInvalid=true;const step=e.target.closest('.gen-step');
+  if(step)openStep(step.dataset.step);
+  queueMicrotask(()=>{firstInvalid=false;});
+ },true);
  function fields(d={},switchMode=false){
   if(type.value==='trip'&&fmt(d.route))d={...d,vehicle:tripVehicle(d)};
   const kind=type.value==='rental'?d.rentalKind:d.subscriptionKind;
-  if(switchMode){d={...d};if(!fmt(d.amount))autoAmount=true;for(const k of ['duration','quantity','unitPrice'])delete d[k];if(autoAmount)delete d.amount;if(type.value==='rental'){for(const k of ['start','end','endTime'])delete d[k];}}
-  resetPreview();$('gen-fields').innerHTML=invoiceFields(type.value,kind).map(field).join('');
+  if(switchMode){completedSteps.delete('service');completedSteps.delete('schedule');completedSteps.delete('payment');d={...d};if(!fmt(d.amount))autoAmount=true;for(const k of ['duration','quantity','unitPrice'])delete d[k];if(autoAmount)delete d.amount;if(type.value==='rental'){for(const k of ['start','end','endTime'])delete d[k];}}
+  const active=steps().find(step=>step.open)?.dataset.step;
+  if(!switchMode)completedSteps=new Set();
+  resetPreview();buildSteps(invoiceFields(type.value,kind),switchMode?active:undefined);
   for(const [k,v] of Object.entries(d)){const el=$('gen-'+k);if(el&&k!=='type'&&k!=='number')el.value=v??'';}
   const pay=$('gen-payment'),other=$('gen-paymentOther');
   if(fmt(d.payment)){
@@ -734,8 +813,8 @@ function mount(admin){
   if(!switchMode){autoAmount=!fmt(d.amount);try{if(fmt(d.amount)&&fmt(d.amount)===calculatedTotal({...d,type:type.value}))autoAmount=true;}catch{}}
   const mode=$('gen-rentalKind')||$('gen-subscriptionKind');
   if(mode)mode.addEventListener('change',()=>{const values=Object.fromEntries(new FormData(form));fields(values,true);($('gen-rentalKind')||$('gen-subscriptionKind')).focus();say('');});
-  if(type.value==='subscription'&&fmt(d.schedule)){const hint=document.createElement('p');hint.textContent='مواعيد المسودة السابقة (للمراجعة وإعادة توزيعها بجوار المحطات): '+d.schedule;hint.className='generator-legacy-schedule';$('gen-fields').append(hint);}
-  if(!Object.hasOwn(d,'issue'))$('gen-issue').value=dateToday();$('gen-number').value=reservedNumber;requestNumber();
+  if(type.value==='subscription'&&fmt(d.schedule)){const hint=document.createElement('p');hint.textContent='مواعيد المسودة السابقة (للمراجعة وإعادة توزيعها بجوار المحطات): '+d.schedule;hint.className='generator-legacy-schedule';$('gen-fields').querySelector('.gen-step-schedule .gen-step-fields')?.append(hint);}
+  if(!Object.hasOwn(d,'issue'))$('gen-issue').value=dateToday();$('gen-number').value=reservedNumber;if(admin.activeWorkspace!=='drafts')requestNumber();
   const status=$('gen-status'),paid=$('gen-paid'),paymentDate=$('gen-paymentDate'),amount=$('gen-amount');
   const sync=()=>{paid.closest('.field').hidden=status.value!=='partial';paid.disabled=status.value!=='partial';paymentDate.closest('.field').hidden=status.value==='unpaid';paymentDate.disabled=status.value==='unpaid';};status.addEventListener('change',sync);sync();
   amount.addEventListener('input',()=>{autoAmount=false;});
@@ -763,6 +842,7 @@ function mount(admin){
    const {data,error}=await admin.supabase.from('invoice_drafts').select('id,payload,created_at').is('issued_at',null).order('created_at',{ascending:false});
    if(error)throw error;
    drafts=data||[];
+   $('gen-draft-count').textContent=String(drafts.length);
    select.replaceChildren(new Option(drafts.length?'اختر مسودة':'لا توجد مسودات جاهزة',''));
    for(const d of drafts)select.add(new Option((d.payload?.customer||'مسودة')+' — '+(d.payload?.number||'بدون رقم'),d.id));
    if(draftId&&drafts.some(d=>d.id===draftId))select.value=draftId;
@@ -771,8 +851,8 @@ function mount(admin){
   }catch(e){message.textContent='تعذّر تحديث المسودات. حاول مرة أخرى، أو أدخل البيانات يدويًا.';}
   finally{draftsLoading=false;if(preview.hidden)refresh.disabled=false;}
  }
- type.addEventListener('change',()=>{draftId=null;$('gen-drafts').value='';fields();say('');});$('gen-refresh').addEventListener('click',()=>loadDrafts(true));$('gen-drafts').addEventListener('change',()=>{const d=drafts.find(x=>x.id===$('gen-drafts').value);if(!d){draftId=null;fields();return;}draftId=d.id;if(types[d.payload?.type])type.value=d.payload.type;fields(d.payload);say('راجع المسودة وأكمل البيانات الناقصة.');});
- form.addEventListener('submit',async e=>{e.preventDefault();if(busy)return;busy=true;try{const number=await ensureNumber();const d=validate({type:type.value,...Object.fromEntries(new FormData(form)),number,amountManual:!autoAmount});const token=admin.generateSecureToken(),code=admin.generateShortCode();const link=admin.buildCustomerLink({secure_token:token,short_code:code});const canvas=await renderInvoice(d,link);const file=pdfFromCanvas(canvas,d.number);pending={d,token,code,link,file,draftId};$('gen-canvas').replaceChildren(canvas);form.hidden=true;type.disabled=true;$('gen-drafts').disabled=true;$('gen-refresh').disabled=true;preview.hidden=false;say('مسودة للمعاينة فقط؛ الرابط لن يعمل قبل الاعتماد.');preview.scrollIntoView({behavior:'smooth',block:'start'});}catch(err){say(err.message||'تعذّرت المعاينة.');}finally{busy=false;}});
+ type.addEventListener('change',()=>{draftId=null;$('gen-drafts').value='';fields();say('');});$('gen-refresh').addEventListener('click',()=>loadDrafts(true));$('gen-drafts').addEventListener('change',()=>{const d=drafts.find(x=>x.id===$('gen-drafts').value);if(!d){draftId=null;fields();return;}draftId=d.id;if(types[d.payload?.type])type.value=d.payload.type;if(admin.activeWorkspace==='drafts')admin.openWorkspace('create');fields(d.payload);$('gen-draft-section').open=false;say('راجع المسودة وأكمل البيانات الناقصة.');});
+ form.addEventListener('submit',async e=>{e.preventDefault();if(busy)return;busy=true;try{const number=await ensureNumber();const d=validate({type:type.value,...Object.fromEntries(new FormData(form)),number,amountManual:!autoAmount});const token=admin.generateSecureToken(),code=admin.generateShortCode();const link=admin.buildCustomerLink({secure_token:token,short_code:code});const canvas=await renderInvoice(d,link);const file=pdfFromCanvas(canvas,d.number);pending={d,token,code,link,file,draftId};$('gen-canvas').replaceChildren(canvas);form.hidden=true;type.disabled=true;$('gen-drafts').disabled=true;$('gen-refresh').disabled=true;preview.hidden=false;say('مسودة للمعاينة فقط؛ الرابط لن يعمل قبل الاعتماد.');preview.scrollIntoView({behavior:'smooth',block:'start'});}catch(err){say(err.message||'تعذّرت المعاينة.');msg.scrollIntoView({block:'nearest'});}finally{busy=false;}});
  $('gen-edit').addEventListener('click',()=>{if(!busy){resetPreview();say('');}});
  $('gen-approve').addEventListener('click',async()=>{if(!pending||busy)return;busy=true;const btn=$('gen-approve');btn.disabled=true;$('gen-edit').disabled=true;let path='';let stored=false,inserted=false;const p=pending;try{
  const {data:session,error:sessionError}=await admin.supabase.auth.getUser();if(sessionError||!admin.isAuthorized(session?.user))throw Error('أعد تسجيل الدخول.');
@@ -783,7 +863,8 @@ function mount(admin){
  }catch(err){if(stored&&!inserted)await admin.supabase.storage.from('invoices').remove([path]);if(String(err.message||'').includes('GT_NUMBER_STALE')){
  reservedNumber='';resetPreview();$('gen-number').value='';say('حُجز رقم أحدث بسبب إصدار آخر. راجع الفاتورة مرة أخرى قبل اعتمادها.');requestNumber();
  }else say(err.message||'تعذّر إصدار الفاتورة.');}finally{busy=false;btn.disabled=false;$('gen-edit').disabled=false;}});
+ root.addEventListener('generator-activate',requestNumber);
  fields();loadDrafts();
 }
-window.GreenTopInvoiceGenerator=Object.freeze({mount,validate,qrMatrix,renderInvoice,pdfFromCanvas,rentalSchedule,calculatedTotal,invoiceFields,cashNotice,isCash,clockValue,field,drawPaymentSeal,paymentSealPalettes});
+window.GreenTopInvoiceGenerator=Object.freeze({mount,validate,qrMatrix,renderInvoice,pdfFromCanvas,rentalSchedule,calculatedTotal,invoiceFields,invoiceFormSteps,cashNotice,isCash,clockValue,field,drawPaymentSeal,paymentSealPalettes});
 })();

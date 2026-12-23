@@ -725,3 +725,57 @@ test('top and bottom invoice searches share exact lookup and synchronized result
   assert.equal(renders.at(-1)[0],bottomList)
   assert.equal(renders.at(-1)[1],1)
 })
+
+test('compact administration opens saved invoices first and preserves mounted workspaces', async () => {
+ const {runInNewContext}=await import('node:vm')
+ const source=await read('js/admin-dashboard.js')
+ assert.match(source, /id="saved-workspace" aria-labelledby="list-title">/)
+ assert.match(source, /id="invoice-generator"[^>]* hidden>/)
+ assert.match(source, /id="upload-workspace"[^>]* hidden>/)
+ const nodes={}
+ for(const id of ['saved-workspace','invoice-generator','upload-workspace','announce-workspace','announcement-editor-form','gen-draft-section'])nodes[id]={hidden:id!=='saved-workspace',dataset:{},querySelector(){return null},dispatchEvent(){}}
+ const classes=new Set(['hidden'])
+ nodes['announcement-editor-form'].classList={contains:c=>classes.has(c),add:c=>classes.add(c)}
+ const buttons=['saved','create','drafts','upload','announce'].map(key=>({dataset:{workspace:key},setAttribute(k,v){this[k]=v}}))
+ let mounts=0,opens=0
+ const window={addEventListener(){},scrollTo(){},GreenTopInvoiceGenerator:{mount(){mounts++}}}
+ const document={getElementById:id=>nodes[id],querySelectorAll:()=>buttons}
+ runInNewContext(source.replace("window.addEventListener('DOMContentLoaded'","window.Dashboard = AdminDashboard; window.addEventListener('DOMContentLoaded'"),{window,document,Event:class{}})
+ const admin=Object.create(window.Dashboard.prototype)
+ admin.activeWorkspace='saved';admin.generatorMounted=false
+ admin.toggleAnnouncementEditor=()=>{classes.delete('hidden');opens++}
+ admin.openWorkspace('drafts')
+ assert.equal(nodes['saved-workspace'].hidden,true)
+ assert.equal(nodes['invoice-generator'].hidden,false)
+ assert.equal(nodes['gen-draft-section'].open,true)
+ assert.equal(mounts,1)
+ admin.openWorkspace('create')
+ assert.equal(nodes['gen-draft-section'].open,false)
+ admin.openWorkspace('upload')
+ assert.equal(nodes['invoice-generator'].hidden,true)
+ assert.equal(nodes['upload-workspace'].hidden,false)
+ admin.openWorkspace('create')
+ assert.equal(mounts,1)
+ assert.equal(buttons.filter(b=>b['aria-expanded']==='true').length,1)
+ admin.openWorkspace('announce')
+ assert.equal(opens,1)
+ assert.equal(nodes['announce-workspace'].hidden,false)
+ admin.openWorkspace('saved')
+ assert.equal(nodes['saved-workspace'].hidden,false)
+ assert.equal(nodes['announce-workspace'].hidden,true)
+})
+
+test('every applicable invoice field appears exactly once in progressive form steps', async () => {
+ const {runInNewContext}=await import('node:vm'),window={}
+ runInNewContext(await read('js/invoice-generator.js'),{window})
+ const {invoiceFields,invoiceFormSteps}=window.GreenTopInvoiceGenerator
+ for (const [type,kind] of [['trip',''],['subscription',''],['subscription','weekly'],['subscription','monthly'],['rental',''],['rental','hourly'],['rental','daily']]) {
+  const fields=invoiceFields(type,kind)
+  const steps=invoiceFormSteps(fields)
+  const ids=steps.flatMap(step=>step[2].map(field=>field[0]))
+  assert.equal(new Set(ids).size,fields.length)
+  assert.equal(ids.slice().sort().join(','),fields.map(f=>f[0]).sort().join(','))
+  assert.equal(steps.at(-1)[0],'notes')
+  assert.ok(steps.every(step=>step[2].length>0))
+ }
+})
