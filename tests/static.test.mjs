@@ -819,3 +819,32 @@ test('all templates identify net total and optional discount breakdown stays sco
   assert.match(source, /لعدد الطلبات \+ خصم عرض نهاية العام/)
   assert.match(source, /إجمالي الخصم/)
 })
+
+test('discounts compute exact net total for all service modes, with no manual final amount', async () => {
+  const {runInNewContext}=await import('node:vm'),window={}
+  const source=await read('js/invoice-generator.js');runInNewContext(source,{window})
+  const {validate,calculatedTotal,pricingSummary,invoiceFields,field}=window.GreenTopInvoiceGenerator
+  const common={number:'TEST',automaticPricing:true,discountEnabled:'yes',discountKind:'percent',discountValue:10}
+  const variants=[{type:'subscription',subscriptionKind:'monthly',quantity:2,unitPrice:200},{type:'subscription',subscriptionKind:'weekly',quantity:4,unitPrice:100},{type:'trip',quantity:2,unitPrice:200},{type:'rental',rentalKind:'daily',quantity:2,unitPrice:200},{type:'rental',rentalKind:'hourly',duration:4,unitPrice:100},{type:'rental',rentalKind:'daily',start:'2026-12-24',end:'2026-12-25',unitPrice:200},{type:'rental',baseAmount:400}]
+  for(const v of variants){
+    const d={...v,...common};const s=pricingSummary(d)
+    assert.equal(s.gross,'400.000');assert.equal(s.discount,'40.000');assert.equal(s.net,'360.000')
+    assert.equal(validate({...d,amount:999,amountManual:true}).amount,360)
+    assert.equal(calculatedTotal({...d,discountKind:'fixed',discountValue:30}),'370.000')
+    assert.equal(calculatedTotal({...d,discountEnabled:''}),'400.000')
+    assert.equal(calculatedTotal({...d,discountValue:100}),'0.000')
+    assert.throws(()=>validate({...d,discountValue:101}),/100%/)
+    assert.throws(()=>validate({...d,discountKind:'fixed',discountValue:401}),/يزيد الخصم/)
+    assert.throws(()=>validate({...d,discountValue:''}),/قيمة خصم/)
+    assert.throws(()=>validate({...d,status:'partial',paid:361}),/يتجاوز الإجمالي/)
+    assert.match(field(invoiceFields(v.type,v.subscriptionKind||v.rentalKind).find(f=>f[0]==='amount')),/readonly/)
+  }
+  assert.equal(validate({type:'trip',number:'TEST',automaticPricing:true,baseAmount:12.345,amount:999}).amount,12.345)
+  assert.equal(calculatedTotal({type:'trip',baseAmount:10.005,...common,discountValue:10}),'9.004')
+  assert.equal(calculatedTotal({type:'trip',baseAmount:0.005,...common,discountValue:50}),'0.002')
+  assert.throws(()=>validate({type:'trip',...common}),/قبل الخصم/)
+  assert.throws(()=>validate({type:'trip',baseAmount:400,...common,discountValue:1.2345}),/قيمة خصم/)
+  assert.equal(validate({type:'trip',number:'TEST',automaticPricing:true,amount:99}).amount,'')
+  assert.doesNotMatch(source,/autoAmount|المبلغ الحالي يدوي|يمكنك تعديله/)
+  assert.match(source,/number,automaticPricing:true/)
+})

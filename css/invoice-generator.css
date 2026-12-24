@@ -94,3 +94,8 @@
 @media(max-width:650px) { .gen-step-fields { grid-template-columns: minmax(0,1fr); } .generator-body { padding:10px; } }
 
 #invoice-generator[data-workspace-mode="drafts"] > .panel-heading { background:#4b375c; }
+
+/* Discount controls remain inside the compact payment step; hidden controls never occupy space. */
+#gen-fields .field[hidden] { display:none !important; }
+#gen-fields #gen-calc-hint[data-error="true"] { color:#FFD7B4 !important; }
+#gen-fields #gen-amount[readonly] { color:#dcffe8; background:#173b32; border-color:#83c7a1; font-weight:700; }
