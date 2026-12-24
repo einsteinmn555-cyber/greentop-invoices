@@ -130,6 +130,7 @@ function requireBilingual(input){
  const d={...input};
  for(const k of bilingualFields){
   if(k==='payment'&&d.payment==='__other__')continue;
+  if(k==='notes'&&d.serviceVariant==='courier'&&arabicScript.test(fmt(d[k])))continue;
   if(k==='customer'&&/^عميل\s*[—–-]\s*\+?\d+$/.test(fmt(d[k])))continue;
   if(!bilingualValue(d[k]))throw Error('أدخل البيان بالعربية والإنجليزية: '+({customer:'اسم العميل',pickup:'نقطة الانطلاق',destination:'الوجهة',vehicle:'السيارة / الخدمة',days:'الأيام',coverage:'تفاصيل الباقة',notes:'الملاحظات',payment:'طريقة الدفع'}[k]));
  }
@@ -405,14 +406,17 @@ async function renderInvoice(d,link){
  const unit=unitFields(d.type,modeFor(d)),qty=quantityFor(d);const ids=fullPage?[]:['number','issue','customer','phone','start','time','pickup','destination','vehicle',...extra[d.type].map(x=>x[0]).filter(x=>!['start','time'].includes(x)),'quantity','unitPrice',...(d.status==='partial'?['paid']:[]),'payment','paymentDate','notes'];
  const printable={...d};if(unit){labels.quantity=[unit[1],unit[3]];labels.unitPrice=[unit[0],unit[2]];if(fmt(d.unitPrice))printable.unitPrice=money(d.unitPrice);if(fmt(qty))printable.quantity=qty;}
  if(!fullPage){if(fmt(d.children))labels.children=['عدد الأطفال','Children'];if(fmt(d.route))printable.vehicle=tripVehicle(d);if(d.status==='partial'&&fmt(d.paid))printable.paid=money(d.paid);
- printable.start=[fmt(d.start)?displayDate(d.start):'',fmt(d.time)?displayTime(d.time):''].filter(Boolean).join('  |  ');}
+ printable.start=[fmt(d.start)?displayDate(d.start):'',fmt(d.time)?displayTime(d.time):''].filter(Boolean).join('\n');}
  const labelRows=ids.filter(id=>!['time','route'].includes(id)&&fmt(printable[id])&&!(id==='paymentDate'&&d.status==='unpaid')).map(id=>[id,...labels[id],id==='start'?printable.start:['issue','end','paymentDate'].includes(id)?displayDate(d[id]):printable[id]]);
  const rowTop=trip?175:300,bodySize=trip?28:25,bodyWidth=trip?435:435,lineStep=trip?34:34;const rowInfo=labelRows.map(([id,label,en,value])=>({id,label,en,value:lines(String(value),bodyWidth,bodySize,true)}));const baseRowHeight=r=>trip?Math.max(44,r.value.length*lineStep+12):Math.max(58,r.value.length*34+22);
  const a4Height=1414.5,baseSum=rowInfo.reduce((s,r)=>s+baseRowHeight(r),0),naturalHeight=rowTop+baseSum+(trip?568:860)+noticeSpace;
  // Fill the A4 sheet naturally: extra height is distributed through the rows, not blank outer bands.
  const rowExtra=trip?Math.max(0,a4Height-naturalHeight)/Math.max(1,rowInfo.length):0;
+ const tripBodyBottom=a4Height-568-noticeSpace;
+ const tripBodyScale=!fullPage&&trip?Math.min(1,(tripBodyBottom-rowTop)/Math.max(1,baseSum)):1;
+ if(tripBodyScale<.58)throw Error('التفاصيل أطول من صفحة A4 واحدة. اختصر الملاحظات دون حذف البيانات الأساسية.');
  const rowHeight=r=>baseRowHeight(r)+rowExtra;
- const sum=rowInfo.reduce((s,r)=>s+rowHeight(r),0),height=fullPage?1414.5+noticeSpace:trip?Math.max(a4Height,rowTop+sum+568+noticeSpace):rowTop+sum+860+noticeSpace;
+ const sum=rowInfo.reduce((s,r)=>s+rowHeight(r),0),height=trip?a4Height:rowTop+sum+860+noticeSpace;
  // Render directly onto one full-quality A4 canvas. This avoids allocating two
  // 550-DPI page-sized surfaces on mobile, even if long details need scaling.
  const pageScale=trip?Math.min(A4_WIDTH/1000,A4_HEIGHT/height):RENDER_SCALE;
@@ -437,7 +441,9 @@ async function renderInvoice(d,link){
   c.restore();
  }
  if(trip){
+  c.save();c.translate(0,rowTop);c.scale(1,tripBodyScale);c.translate(0,-rowTop);
   let rowY=rowTop;for(const [i,row] of rowInfo.entries()){const rh=rowHeight(row);c.fillStyle=i%2?'#fffdf7':'#fdfaf0';c.fillRect(48,rowY,904,rh-4);rowY+=rh;}
+  c.restore();
   const wm=document.createElement('canvas');wm.width=530;wm.height=530;
   const wc=wm.getContext('2d',{willReadFrequently:true});
   wc.drawImage(logo,logo.naturalWidth*100/720,logo.naturalHeight*65/720,logo.naturalWidth*530/720,logo.naturalHeight*530/720,0,0,530,530);
@@ -499,7 +505,7 @@ async function renderInvoice(d,link){
   if(d.status==='partial'&&fmt(d.paid))add('paid','المبلغ المدفوع','Paid Amount',money(d.paid));
   add('payment','طريقة الدفع','Payment Method');
   if(d.status!=='unpaid')add('paymentDate','تاريخ السداد','Payment Date',displayDate(d.paymentDate));
-  const top=196,bottom=849,space=bottom-top;
+  const top=196,bottom=849-noticeSpace,space=bottom-top;
   const used=rows.reduce((sum,r)=>sum+r.h,0);
   const scale=Math.min(1,space/used);
   if(scale<.58)throw Error('التفاصيل أطول من صفحة A4 واحدة. اختصر النصوص ثم أعد المعاينة.');
@@ -582,7 +588,7 @@ async function renderInvoice(d,link){
   add('payment','طريقة الدفع','Payment Method');
   if(d.status!=='unpaid')add('paymentDate','تاريخ السداد','Payment Date',displayDate(d.paymentDate));
   add('notes','ملاحظات','Notes');
-  const top=177,bottom=804,space=bottom-top,scale=Math.min(1,space/total(rows));
+  const top=177,bottom=804-noticeSpace,space=bottom-top,scale=Math.min(1,space/total(rows));
   if(scale<.58)throw Error('المحتوى أطول من مساحة صفحة واحدة. اختصر النصوص مع الاحتفاظ بجميع المحطات.');
   const pad=Math.max(0,(space-total(rows))/rows.length);
   c.save();c.translate(0,top);c.scale(1,scale);
@@ -619,7 +625,9 @@ async function renderInvoice(d,link){
   }
   c.restore();y=bottom;
  }else{
+ c.save();c.translate(0,rowTop);c.scale(1,tripBodyScale);c.translate(0,-rowTop);
 for(const [i,row] of rowInfo.entries()){const h=rowHeight(row);if(!trip&&d.type!=='subscription'){c.fillStyle=i%2?'#fffdf7':'#fdfaf0';c.fillRect(48,y,904,h-4);}c.strokeStyle='#c9c4aa';c.lineWidth=1;c.beginPath();c.moveTo(48,y+h-2);c.lineTo(952,y+h-2);c.stroke();const rowPad=trip?rowExtra/2:0;const rowInk=trip?'#243D30':null;rowIcon(row.id,938,y+(trip?23:26)+rowPad);if(trip){headingText(row.label,921,y+31+rowPad,32,rowInk,'right',205);headingText(row.en,55,y+31+rowPad,31,rowInk,'left',218);}else{text(row.label,921,y+35+rowPad,22,textInk,'right',true);text(row.en,72,y+35+rowPad,20,secondaryInk,'left',true);}row.value.forEach((v,j)=>{font(bodySize,true);c.fillStyle=bodyInk;c.textAlign='center';c.direction=/[\u0600-\u06ff]/.test(v)?'rtl':'ltr';valueText(v,500,y+(trip?31:34)+rowPad+j*lineStep,bodySize,bodyInk,'center',bodyWidth);});y+=h;}
+ c.restore();if(trip)y=tripBodyBottom;
  }
  const stampY=y+210; y+=trip?6:420;
  // Integrated payment panel, with a soft transition into the bronze seal.

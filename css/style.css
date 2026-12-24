@@ -626,18 +626,17 @@ button {
 /* Approved Kuwait landmarks and a compact independent announcement strip. */
 .portal-skyline {
   display: flex;
-  height: 88px;
   align-items: center;
   justify-content: center;
-  padding: 5px 12px 0;
+  padding: 5px 6px 0;
   overflow: hidden;
 }
 
 .portal-skyline img {
   display: block;
-  width: auto;
-  max-width: 100%;
-  height: 100%;
+  width: 100%;
+  max-width: none;
+  height: auto;
   object-fit: contain;
   mix-blend-mode: screen;
   filter: contrast(1.24) brightness(1.03);
@@ -768,7 +767,6 @@ button {
 }
 
 @media (max-width: 520px) {
-  .portal-skyline { height: 78px; }
   .booking-safety-notice { margin-inline: 12px; padding-inline: 12px; }
 }
 
