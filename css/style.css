@@ -112,8 +112,17 @@ button {
   filter: drop-shadow(0 10px 20px rgba(0, 0, 0, 0.38));
 }
 
+@font-face {
+  font-family: PortalArabic;
+  src: url("/assets/fonts/gt-arabic-bold-v1.ttf") format("truetype");
+  font-weight: 700;
+  font-display: swap;
+}
 .brand-copy {
   min-width: 0;
+  flex: 1;
+  text-align: center;
+  font: 700 1rem/1.55 PortalArabic, sans-serif;
 }
 
 .brand-kicker,
@@ -122,22 +131,24 @@ button {
   margin: 0;
 }
 
-.brand-kicker {
-  margin-bottom: 7px;
+.brand-copy .brand-kicker {
   color: var(--green-bright);
-  font-family: Arial, sans-serif;
-  font-size: 0.73rem;
-  font-weight: 800;
-  letter-spacing: 0.25em;
+  font: 700 clamp(.92rem,3.9vw,1.12rem)/1.3 Arial,sans-serif;
+  overflow-wrap: anywhere;
 }
-
+.brand-copy .brand-company {
+  margin: 4px 0 7px;
+  font-size: clamp(.8rem,3.35vw,.94rem);
+  text-wrap: balance;
+  color: #e2d5b7;
+}
 .brand-copy h1 {
-  font-size: clamp(1.55rem, 5vw, 2rem);
-  line-height: 1.3;
+  font-size: clamp(1.28rem,5.4vw,1.62rem);
+  line-height: 1.55;
 }
-
 .brand-copy > p:last-child {
-  margin-top: 5px;
+  font-weight: 400;
+  margin-top: 1px;
   color: var(--muted);
   font-family: Arial, sans-serif;
   font-size: 0.78rem;
@@ -563,21 +574,6 @@ button {
 }
 
 /* Customer-facing company identity */
-.brand-copy .brand-kicker {
-  font-size: clamp(0.83rem, 3.6vw, 1.05rem);
-  letter-spacing: 0.02em;
-  text-align: right;
-  overflow-wrap: anywhere;
-}
-.brand-copy .brand-company {
-  margin: 3px 0 8px;
-  color: var(--muted);
-  font-size: 0.7rem;
-  line-height: 1.65;
-}
-
-/* Legal identity: subdued warm neutral, legible without competing with the brand. */
-.brand-copy .brand-company {font-size:clamp(.79rem,3.35vw,.94rem);font-weight:600;color:#c0b99e;line-height:1.6;}
 .portal-registration {display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 7px;padding:2px 12px 13px;background:rgba(0,0,0,.18);color:#87988d;font-size:.7rem;font-weight:400;line-height:1.6;text-align:center;}
 .portal-registration span {white-space:nowrap;}
 .portal-registration bdi {font-variant-numeric:tabular-nums;}
@@ -785,6 +781,45 @@ button {
   width: 100%;
   line-height: 0;
 }
+.skyline-art { container-type: inline-size; }
+.skyline-art > img {
+  clip-path: polygon(39.4% 0,100% 0,100% 100%,0 100%,0 30.6%,26% 30.6%,31.3% 29%,31.3% 24%,36.5% 19.5%,39.4% 16.8%);
+}
+.skyline-flight {
+  position: absolute;
+  inset: 0;
+  mix-blend-mode: screen;
+  transform-origin: 20% 21%;
+  animation: flight 4.6s ease-in-out infinite;
+}
+.skyline-flight img {
+  mix-blend-mode: normal;
+  clip-path: polygon(0 0,39.4% 0,39.4% 16.8%,36.5% 19.5%,31.3% 24%,31.3% 29%,26% 30.6%,0 30.6%);
+}
+@keyframes flight {
+  0%,100% { transform: translateY(0) rotate(0); }
+  23% { transform: translateY(-.7%) rotate(-.36deg); }
+  45% { transform: translateY(.22%) rotate(.14deg); }
+  64% { transform: translateY(-.21%) rotate(-.12deg); }
+  84% { transform: translateY(.58%) rotate(.28deg); }
+}
+.skyline-name {
+  position:absolute;
+  top:0; right:1%; width:27%; height:25%;
+  overflow:hidden;
+  display:grid;
+  place-items:center;
+  font:700 4.35cqw/1.6 PortalArabic,sans-serif;
+  color:#ffdf94;
+  text-shadow:0 0 .8cqw #1dff876e,0 0 2cqw #1dff8752;
+}
+.skyline-name span { animation: rise 4s ease-in-out infinite; }
+@keyframes rise {
+  0%,100% { opacity:0; transform:translateY(108%); }
+  18%,55% { opacity:1; transform:translateY(0); }
+  32% { opacity:1; transform:translateY(0); color:#fff6d2; }
+  77%,99% { opacity:0; transform:translateY(-22%); }
+}
 .skyline-lights {
   position: absolute;
   inset: 0;
@@ -794,13 +829,13 @@ button {
 .skyline-spark {
   position: absolute;
   z-index: 2;
-  width: clamp(1.65px, .48vw, 3px);
-  height: clamp(1.65px, .48vw, 3px);
+  width: clamp(1.15px, .35vw, 2.1px);
+  height: clamp(1.15px, .35vw, 2.1px);
   transform: translate(-50%, -50%);
   border-radius: 50%;
-  color: #fffbdc;
-  background: #fffff5;
-  box-shadow: 0 0 2px .55px #fff7cc, 0 0 5px 1.2px #f8d875;
+  color: #fff;
+  background: #fff;
+  box-shadow: 0 0 1.5px .65px white, 0 0 5px 1.35px #e0faff;
   opacity: .34;
   animation: skyline-twinkle 5.5s ease-in-out infinite;
 }
@@ -812,7 +847,7 @@ button {
   width: 2.9em;
   height: .49em;
   content: "";
-  font-size: clamp(1.4px, .42vw, 2.6px);
+  font-size: clamp(1px, .32vw, 1.85px);
   transform: translate(-50%, -50%);
   border-radius: 90%;
   background: currentColor;
@@ -820,11 +855,8 @@ button {
 }
 .skyline-spark-star::after { transform: translate(-50%, -50%) rotate(90deg); }
 @keyframes skyline-twinkle {
-  0%, 10%, 100% { opacity: .14; transform: translate(-50%, -50%) scale(.72); }
-  28% { opacity: .36; transform: translate(-50%, -50%) scale(.82); }
-  42% { opacity: 1; transform: translate(-50%, -50%) scale(1.18); }
-  56%, 72% { opacity: .39; transform: translate(-50%, -50%) scale(.84); }
-  83% { opacity: .72; transform: translate(-50%, -50%) scale(1); }
+  0%,12%,19%,46%,53%,79%,86%,100% { opacity:.09; transform:translate(-50%,-50%) scale(.7); }
+  14%,48%,81% { opacity:1; transform:translate(-50%,-50%) scale(1.12); }
 }
 .skyline-beacon {
   position: absolute;
@@ -843,8 +875,11 @@ button {
   --beacon-core: #d6ffdd;
   --beacon-color: #10ff40;
   --beacon-halo: #1bff5475;
-  animation-duration: 3.2s;
-  animation-delay: -.7s;
+  animation: plane-flash 1.45s ease-out infinite;
+}
+@keyframes plane-flash {
+  0%,16%,100% { opacity:.03; }
+  4%,7% { opacity:1; }
 }
 .skyline-tower-red {
   left: 51.3%;
@@ -873,15 +908,33 @@ button {
 }
 .skyline-flag-single { left: 42.25%; top: 57.4%; width: 2.85%; height: 24.5%; }
 .skyline-flag-double { left: 49.55%; top: 59.1%; width: 3.75%; height: 22.8%; }
-.skyline-flag > span {
+.skyline-shaft {
+  position:absolute;
+  transform:translateX(-50%);
+  clip-path:polygon(45% 0,55% 0,100% 100%,0 100%);
+}
+.single-tip { left:43.65%; top:24.3%; width:1.16%; height:17.4%; }
+.double-tip { left:51.3%; top:5.6%; width:1.18%; height:19.6%; }
+.bridge { left:51.3%; top:34.45%; width:1.72%; height:6.1%; clip-path:polygon(14% 0,86% 0,100% 100%,0 100%); }
+.skyline-flag::after,.skyline-shaft::after {
+  content:"";
+  position:absolute;
+  inset:0;
+  background:#0009;
+  clip-path:polygon(29% 0,39% 0,10% 100%,0 100%);
+}
+.skyline-shaft::after { clip-path:polygon(45% 0,52% 0,15% 100%,0 100%); }
+.bridge::after { clip-path:polygon(14% 0,26% 0,12% 100%,0 100%); }
+.skyline-flag > span,.skyline-shaft {
   display: block;
-  flex: 1 1 0;
+  flex: 0 0 47.5%;
   min-height: 0;
   background-image: radial-gradient(circle, var(--dot-core) 0%, var(--dot-core) 14%, var(--dot-color) 27%, var(--dot-halo) 43%, transparent 66%);
   background-size: clamp(2.9px, .83vw, 4.5px) clamp(2.9px, .83vw, 4.5px);
   background-position: center;
 }
-.skyline-flag .flag-green { --dot-core:#e5ffdf; --dot-color:#23f959; --dot-halo:#18ff3566; background-color:#0b641c30; }
+.skyline-flag .flag-green { flex-basis: 5%; }
+.skyline-flag .flag-green,.skyline-shaft { --dot-core:#e5ffdf; --dot-color:#23f959; --dot-halo:#18ff3566; background-color:#00db4280; }
 .skyline-flag .flag-white { --dot-core:#fff; --dot-color:#f1fff7; --dot-halo:#f4fff580; background-color:#cfe9db22; }
 .skyline-flag .flag-red { --dot-core:#ffe1db; --dot-color:#ff3046; --dot-halo:#ff203b88; background-color:#a8102630; }
 .skyline-flag-double { animation-delay: -3.1s; }
@@ -890,6 +943,7 @@ button {
   42%, 67% { opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .skyline-flight,.skyline-name span { animation:none; }
   .skyline-spark, .skyline-beacon, .skyline-flag { animation: none !important; opacity: .82; }
 }
 .skyline-spark.s01 { left:42.60%; top:43.029%; animation-duration:5.30s; animation-delay:-2.24s; }
