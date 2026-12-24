@@ -803,3 +803,10 @@ test('higher-resolution A4 export and petrol rental palette preserve payment sea
  assert.match(file,/\/MediaBox \[0 0 595\.28 841\.89\]/)
  assert.match(source,/A4_WIDTH=4547,A4_HEIGHT=6431/)
 })
+
+test('approved honey-gold cells are restricted to the trip template', async () => {
+  const source = await read('js/invoice-generator.js')
+  assert.match(source, /d\.type==='trip'\?\(i%2\?'#FFF3DA':'#EFDEB5'\)/)
+  assert.match(source, /d\.type==='trip'\?'#B99A61':'#c9c4aa'/)
+  assert.match(source, /trip:\['فاتورة رحلة \/ مشوار','TRIP INVOICE','#fbf2e4','#174731'\]/)
+})
