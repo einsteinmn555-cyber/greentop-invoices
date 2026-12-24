@@ -101,3 +101,12 @@
 #gen-fields #gen-amount[readonly] { color:#dcffe8; background:#173b32; border-color:#83c7a1; font-weight:700; }
 
 #gen-preview-warning:not([hidden]) { background:#fff2d5; color:#634514; border:1px solid #d4ad5f; border-radius:10px; padding:10px; margin:10px 0; line-height:1.65; font-size:.9rem; }
+
+/* Local, editable transliteration and independent stop appointments. */
+#gen-fields .gen-language-hint { color:#dbe8ef; font-size:.78rem; line-height:1.55; margin:5px 0 0; }
+#gen-fields #gen-customerEnglish { direction:ltr; text-align:left; }
+#gen-fields .gen-stop { display:grid; gap:8px; border:1px solid #759486; border-radius:9px; padding:10px; margin:0 0 9px; background:#17392f; }
+#gen-fields .gen-stop label { display:grid; gap:5px; }
+#gen-fields .gen-stop input { width:100%; box-sizing:border-box; }
+#gen-fields .gen-add-stop { width:100%; min-height:42px; color:#164e37; background:#e7f4ed; }
+#gen-fields .gen-remove-stop { min-height:36px; color:#ffd6d6; border-color:#ac7373; }

@@ -63,3 +63,5 @@
 
 ## إصلاح المعاينة — 24 ديسمبر 2026
 - اكتمال الترجمة للبيانات الأساسية توجيه ومراجعة وليس شرطًا مانعًا للمعاينة. عند وجود نص بلغة واحدة يظهر تنبيه غير مانع قبل اعتماد الفاتورة، ويمكن للمسؤول اعتمادها بنفس النص المدخل أو الرجوع للتعديل. الملاحظات العربية أو الإنجليزية وحدها مقبولة بلا تنبيه. لا تولّد ترجمة أو اسمًا غير مدخل، ولا تتغير قواعد الحساب أو التحقق المالي أو الفواتير الصادرة.
+
+- New invoices: customer names are printed in English only across all service types. Arabic entry is romanized locally with an editable English spelling and the usual title abbreviations (Eng., Dr., Mr., Mrs., Ms.). No gender or marital status is inferred. Subscription pickup, ordered intermediate stops, destination and service days have editable Arabic/English pairs; each intermediate stop has its own optional native time picker. The A4 layout places Arabic right, English left, and each appointment once in the center, with AM/PM and Arabic morning/evening indicators. Suggestions for names and locations are not authoritative spellings; the administrator can correct them before preview. Existing issued PDFs are not regenerated.

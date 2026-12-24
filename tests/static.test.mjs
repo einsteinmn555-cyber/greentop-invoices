@@ -256,8 +256,8 @@ test('subscription invoices accept optional names, titles and schedules', async 
   for (const title of ['Eng.', 'Dr.', 'D.', 'Mrs.', 'Ms.', 'Mr.', 'Prof.']) {
     assert.equal(validate({...base, customer:title+' Example Person', customerGender:''}).customer,title+' Example Person')
   }
-  assert.equal(validate({...base, customer:'اسم تجريبي\nExample Person'}).customer,'اسم تجريبي\nMr. Example Person')
-  assert.equal(validate({...base, customer:'اسم تجريبي',customerGender:''}).customer,'اسم تجريبي')
+  assert.equal(validate({...base, customer:'اسم تجريبي\nExample Person'}).customer,'Mr. Example Person')
+  assert.equal(validate({...base, customer:'اسم تجريبي',customerGender:''}).customer,'Asm Tjribi')
   assert.equal(validate({...base, customerGender:''}).customer,'Example Person')
   assert.equal(validate({...base, subscriptionKind:''}).subscriptionKind,'')
   assert.equal(validate({...base, pickupTime:''}).pickupTime,'')
@@ -364,7 +364,7 @@ test('rentals validate titles, agreed amount and payment independently of rental
   assert.equal(validate(rental).customer,'Ms. Example')
   assert.equal(validate({...rental,customerGender:'male'}).customer,'Mr. Example')
   assert.equal(validate({...rental,customer:'Eng. Example'}).customer,'Eng. Example')
-  assert.equal(validate({...rental,customer:'تجربة',customerGender:''}).customer,'تجربة')
+  assert.equal(validate({...rental,customer:'تجربة',customerGender:''}).customer,'Tjrba')
   assert.equal(validate(rental).amount,60)
   assert.equal(validate(rental).paid,0)
   assert.equal(validate({...rental,status:'paid'}).paid,60)
@@ -473,7 +473,7 @@ test('printed fields are conditional in all three templates, including entered z
     if(data.type==='trip')Object.assign(filled,{passengers:3,children:0,bags:0})
     else filled.phone='00000000'
     if(data.type==='rental')filled.coverage='Example coverage'
-    if(data.type==='subscription')Object.assign(filled,{stops:'Example stop | Example English | 5:00 PM',destinationTime:'9:00 PM'})
+    if(data.type==='subscription')Object.assign(filled,{stops:'محطة تجريبية | Example stop | 5:00 PM',destinationTime:'9:00 PM'})
     rendered.length=0
     const complete=await renderInvoice(validate(filled),'https://www.greentaxikw.com')
     assert.equal(complete.width,4547);assert.equal(complete.height,6431)
@@ -488,7 +488,7 @@ test('printed fields are conditional in all three templates, including entered z
     if(data.type==='subscription'){
       assert.ok(rendered.some(s=>s.includes('قد تتبدل السيارة')),'vehicle notice should print with the vehicle')
       assert.ok(rendered.some(s=>s.includes('Example stop')))
-      assert.ok(rendered.includes('9:00 PM'))
+      assert.ok(rendered.includes('09:00 PM'))
     }
   }
   for(const type of ['rental','subscription','trip']){
@@ -849,16 +849,48 @@ test('discounts compute exact net total for all service modes, with no manual fi
   assert.match(source,/number,automaticPricing:true/)
 })
 
-test('single-language customer and Arabic notes can be previewed, without fabricated translations', async () => {
+test('Arabic customer input becomes editable English and Arabic notes can be previewed', async () => {
   const {runInNewContext}=await import('node:vm'),window={}
   const source=await read('js/invoice-generator.js');runInNewContext(source,{window})
   const {validate,requireBilingual,bilingualWarnings}=window.GreenTopInvoiceGenerator
   const data={type:'subscription',subscriptionKind:'monthly',number:'TEST',customer:'محمد أحمد',notes:'تمت الاستفادة من عرض العام الجديد بنسبة ١٠٪',quantity:2,unitPrice:200,discountEnabled:'yes',discountKind:'percent',discountValue:10,automaticPricing:true}
-  const preview=validate(requireBilingual(data));assert.equal(preview.customer,data.customer);assert.equal(preview.notes,data.notes);assert.equal(preview.amount,360)
-  assert.equal(bilingualWarnings(preview).join(','),'اسم العميل')
-  assert.equal(bilingualWarnings({...preview,customer:'محمد أحمد\nMohamed Ahmed'}).length,0)
+  const preview=validate(requireBilingual(data));assert.equal(preview.customer,'Mohamed Ahmed');assert.equal(preview.notes,data.notes);assert.equal(preview.amount,360)
+  assert.equal(bilingualWarnings(preview).length,0)
+  assert.equal(bilingualWarnings({...preview,customer:'Mohamed Ahmed'}).length,0)
   for(const type of ['trip','subscription','rental'])assert.doesNotThrow(()=>validate({type,number:'TEST',customer:'محمد أحمد',notes:'ملاحظات عربية فقط'}))
   assert.doesNotMatch(source,/validate\(requireBilingual\(/)
   assert.match(source,/يمكنك تعديل البيانات أو اعتماد الفاتورة كما هي/)
   assert.match(source,/const missing=bilingualWarnings\(d\)/)
+})
+
+test('subscription route adds bilingual places and days with a separate time for every intermediate stop', async () => {
+ const {runInNewContext}=await import('node:vm'),window={}
+ const source=await read('js/invoice-generator.js');runInNewContext(source,{window})
+ const {validate,englishCustomer,suggestPlace,suggestDays,stopRows,serializeStops,invoiceFields}=window.GreenTopInvoiceGenerator
+ for(const type of ['subscription','trip','rental']){
+  const data={type,number:'TEST',customer:'مهندس طارق الغريب'}
+  assert.equal(validate(data).customer,'Eng. Tareq Al-Ghareeb')
+  assert.equal(validate({...data,customer:'د. يوسف العلي'}).customer,'Dr. Yousef Al-Ali')
+  assert.equal(validate({...data,customer:'محمد أحمد',customerEnglish:'Muhammad Ahmad',customerGender:'male'}).customer,'Mr. Muhammad Ahmad')
+  assert.equal(validate({...data,customer:'مريم',customerGender:'mrs'}).customer,'Mrs. Maryam')
+  assert.equal(validate({...data,customer:'مريم',customerGender:'female'}).customer,'Ms. Maryam')
+  assert.equal(validate({...data,customer:'مريم'}).customer,'Maryam')
+  assert.ok(invoiceFields(type,'').some(f=>f[0]==='customerGender'))
+ }
+ assert.equal(englishCustomer('الأستاذة مريم'),'Ms. Maryam')
+ assert.equal(suggestDays('من الأحد إلى الخميس'),'Sunday to Thursday')
+ assert.equal(suggestDays('الأحد والثلاثاء والخميس'),'Sunday and Tuesday and Thursday')
+ assert.equal(suggestPlace('مدرسة جون الكويت الابتدائية'),'Kuwait Bay Primary School')
+ const stops=serializeStops([{ar:'مدرسة الصفا المتوسطة',en:'',time:'10:30'},{ar:'مشرف',en:'Mishref',time:'12:00'},{ar:'حولي',en:'',time:''}])
+ const d=validate({type:'subscription',number:'TEST',customer:'مهندس طارق الغريب',pickup:'محافظة مبارك الكبير - المسائل\nقطعة 5',destination:'مدرسة جون الكويت الابتدائية',days:'من الأحد إلى الخميس',stops,vehicle:'سيارة مع سائق خاص'})
+ assert.match(d.pickup,/Mubarak Al-Kabeer Governorate - Al-Masayel Block 5/)
+ assert.match(d.destination,/Kuwait Bay Primary School/)
+ assert.match(d.days,/Sunday to Thursday/)
+ assert.match(d.vehicle,/Private car with chauffeur/)
+ const rows=stopRows(d.stops)
+ assert.equal(rows.length,3);assert.equal(rows[0].en,'Al-Safa Intermediate School');assert.equal(rows[0].time,'10:30 AM')
+ assert.equal(rows[1].en,'Mishref');assert.equal(rows[1].time,'12:00 PM');assert.equal(rows[2].time,'')
+ assert.match(source,/data-stop-time step="60"/)
+ assert.match(source,/dayAr.forEach/);assert.match(source,/dayEn.forEach/)
+ assert.match(source,/gen-customerEnglish/);assert.match(source,/gen-add-stop/)
 })

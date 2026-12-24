@@ -10,8 +10,8 @@ const rentalPalette=Object.freeze({
  secondary:'#375A67',rowLight:'#FAFCFC',rowDeep:'#E8F1F3',footer:'#DCECEE'
 });
 const types={subscription:['فاتورة اشتراك نقل','TRANSPORT SUBSCRIPTION INVOICE','#e3edf0','#294956'],trip:['فاتورة رحلة / مشوار','TRIP INVOICE','#fbf2e4','#174731'],rental:['فاتورة تأجير سيارة مع سائق','CHAUFFEURED CAR RENTAL INVOICE',rentalPalette.paper,rentalPalette.accent]};
-const common=[['number','رقم الفاتورة','text',true,80],['issue','تاريخ الإصدار','date'],['customer','اسم العميل / الجهة (عربي / إنجليزي)','textarea',false,260],['phone','رقم هاتف العميل','tel',false,30],['pickup','📍 نقطة الانطلاق (عربي / إنجليزي)','textarea',false,400],['destination','📍 الوجهة / نطاق التنقل (عربي / إنجليزي)','textarea',false,400],['vehicle','السيارة / نوع الخدمة (عربي / إنجليزي)','textarea',false,240]];
-const extra={subscription:[['start','بداية الاشتراك','date'],['end','نهاية الاشتراك','date'],['stops','المحطات الوسيطة بالترتيب، كل محطة في سطر (العربية | الإنجليزية | التوقيت)','textarea',false,2000],['days','أيام التوصيل (عربي / إنجليزي)','textarea',false,260],['pickupTime','🕐 التوقيت عند نقطة الانطلاق','time-flex',false,200],['destinationTime','🕐 التوقيت عند الوجهة / العودة، إن وجد','time-flex',false,300]],trip:[['start','تاريخ الرحلة','date'],['time','وقت الرحلة','time'],['passengers','إجمالي الركاب (شامل الأطفال)','number'],['children','منهم أطفال / عدد الأطفال','number'],['bags','عدد الحقائب','number']]};
+const common=[['number','رقم الفاتورة','text',true,80],['issue','تاريخ الإصدار','date'],['customer','اسم العميل / الجهة','customer-name',false,260],['customerGender','اللقب عند عدم كتابته ضمن الاسم (اختياري)','customer-gender'],['phone','رقم هاتف العميل','tel',false,30],['pickup','📍 نقطة الانطلاق (عربي / إنجليزي)','textarea',false,400],['destination','📍 الوجهة / نطاق التنقل (عربي / إنجليزي)','textarea',false,400],['vehicle','السيارة / نوع الخدمة (عربي / إنجليزي)','textarea',false,240]];
+const extra={subscription:[['start','بداية الاشتراك','date'],['end','نهاية الاشتراك','date'],['stops','المحطات الوسيطة (بالترتيب)','route-stops',false,6000],['days','أيام التوصيل','route-pair',false,520],['pickupTime','🕐 التوقيت عند نقطة الانطلاق','time-flex',false,200],['destinationTime','🕐 التوقيت عند الوجهة / العودة، إن وجد','time-flex',false,300]],trip:[['start','تاريخ الرحلة','date'],['time','وقت الرحلة','time'],['passengers','إجمالي الركاب (شامل الأطفال)','number'],['children','منهم أطفال / عدد الأطفال','number'],['bags','عدد الحقائب','number']]};
 const DAY=86400000;
 function calendarDate(value){
  const ms=Date.parse(value+'T00:00:00Z');
@@ -111,10 +111,13 @@ function timeControl(id,withName=true){
  return '<input class="gen-native-time" id="gen-'+id+'" '+(withName?'name="'+id+'" ':'')+'type="time" step="60" autocomplete="off">';
 }
 const field=([id,label,type,required,max])=>{
- const fieldLabel='<label for="gen-'+id+(type==='time-flex'?'-picker':'')+'">'+label+(required?' *':'')+'</label>';
+ const fieldLabel='<label for="gen-'+id+(type==='time-flex'?'-picker':type==='route-pair'?'-ar':'')+'">'+label+(required?' *':'')+'</label>';
  let control;
  if(type==='rental-kind')control='<select id="gen-rentalKind" name="rentalKind"><option value="">بدون تحديد</option><option value="hourly">بالساعات</option><option value="daily">يومي</option></select>';
- else if(type==='customer-gender')control='<select id="gen-'+id+'" name="'+id+'"><option value="">اختر إن لم يُكتب لقب العميل</option><option value="male">رجل — Mr.</option><option value="female">امرأة — Ms.</option></select>';
+ else if(type==='customer-gender')control='<select id="gen-'+id+'" name="'+id+'"><option value="">بدون لقب إضافي</option><option value="male">السيد — Mr.</option><option value="mrs">السيدة — Mrs.</option><option value="female">الآنسة / السيدة — Ms.</option></select>';
+ else if(type==='customer-name')control='<textarea id="gen-customer" name="customer" rows="2" dir="auto" maxlength="260" placeholder="اكتب الاسم بالعربية أو الإنجليزية، واللقب إن وجد"></textarea><label for="gen-customerEnglish">الاسم بالإنجليزية (يظهر في الفاتورة)</label><input id="gen-customerEnglish" name="customerEnglish" type="text" dir="ltr" maxlength="260" autocomplete="off" placeholder="يُقترح تلقائيًا ويمكن تصحيحه"><p class="gen-language-hint">راجع تهجئة الاسم كما يفضلها العميل؛ الألقاب تُختصر تلقائيًا.</p>';
+ else if(type==='route-pair')control='<input type="hidden" id="gen-'+id+'" name="'+id+'"><textarea id="gen-'+id+'-ar" rows="2" dir="rtl" maxlength="'+Math.floor(max/2)+'" placeholder="اكتب بالعربية"></textarea><label for="gen-'+id+'-en">بالإنجليزية (اقتراح قابل للتعديل)</label><textarea id="gen-'+id+'-en" rows="2" dir="ltr" maxlength="'+Math.floor(max/2)+'"></textarea>';
+ else if(type==='route-stops')control='<input type="hidden" id="gen-stops" name="stops"><div id="gen-stop-list"></div><button id="gen-add-stop" class="secondary-button gen-add-stop" type="button">+ إضافة محطة وسيطة</button><p class="gen-language-hint">اختر توقيتًا لكل محطة إن وجد؛ ستظهر جميع المحطات بالترتيب.</p>';
  else if(type==='subscription-kind')control='<select id="gen-'+id+'" name="'+id+'"><option value="">بدون تحديد</option><option value="weekly">أسبوعي</option><option value="monthly">شهري</option></select>';
  else if(type==='discount-enabled')control='<select id="gen-discountEnabled" name="discountEnabled"><option value="">لا يوجد خصم</option><option value="yes">يوجد خصم</option></select>';
  else if(type==='discount-kind')control='<select id="gen-discountKind" name="discountKind"><option value="percent">نسبة مئوية (%)</option><option value="fixed">مبلغ بالدينار الكويتي</option></select>';
@@ -130,20 +133,86 @@ const field=([id,label,type,required,max])=>{
 function dateToday(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kuwait',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
 function fmt(s){return String(s??'').trim();}
 const subscriptionKinds={weekly:'أسبوعي / Weekly',monthly:'شهري / Monthly'};
-const honorific=/^(?:Mr|Mrs|Ms|Miss|Dr|D|Eng|Prof|Capt|Rev|Sir|Madam|Mx)\.?(?=\s)/i;
-function englishCustomer(s){return String(s||'').split(/[\n|]/).map(fmt).filter(v=>v&&/\p{Script=Latin}/u.test(v)&&!/[^\p{Script=Latin}\p{M} .’'-]/u.test(v)).join(' ');}
-function subscriptionCustomer(name,gender){
- const value=fmt(name);
- if(!value||!['male','female'].includes(gender))return value;
- return value.split('\n').map(v=>latinScript.test(v)&&!arabicScript.test(v)&&!honorific.test(v)?(gender==='male'?'Mr. ':'Ms. ')+v:v) .join('\n');
+const honorific=/^(?:Mr|Mrs|Ms|Miss|Dr|D|Eng|Prof|Capt|Rev|Sir|Madam|Mx)\.?(?=\s|$)/i;
+const asciiDigits=v=>String(v??'').replace(/[٠-٩]/g,n=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(n))).replace(/[۰-۹]/g,n=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(n)));
+const arKey=v=>fmt(v).normalize('NFKC').replace(/[\u064b-\u065f\u0670ـ]/g,'').replace(/[أإآٱ]/g,'ا');
+const titles=[
+ [/^(?:المهندسة|المهندس|مهندسة|مهندس|م\.)\s*/u,'Eng.'],
+ [/^(?:الدكتورة|الدكتور|دكتورة|دكتور|د\.)\s*/u,'Dr.'],
+ [/^(?:الاستاذة|الاستاذ|استاذة|استاذ|ا\.)\s*/u,'Mr.'],
+ [/^(?:السيدة|سيدة)\s*/u,'Mrs.'],
+ [/^(?:الانسة|انسة)\s*/u,'Ms.'],
+ [/^(?:السيد)(?=\s|$)\s*/u,'Mr.'],
+ [/^(?:الكابتن|كابتن)\s*/u,'Capt.']
+];
+const nameLexicon=Object.freeze({'محمد':'Mohamed','احمد':'Ahmed','محمود':'Mahmoud','ممدوح':'Mamdouh','مصطفى':'Mostafa','علي':'Ali','يوسف':'Yousef','طارق':'Tareq','الغريب':'Al-Ghareeb','العلي':'Al-Ali','عبدالله':'Abdullah','عبدالرحمن':'Abdulrahman','عبدالعزيز':'Abdulaziz','عبد':'Abd','الله':'Allah','الرحمن':'Al-Rahman','العزيز':'Al-Aziz','خالد':'Khaled','سالم':'Salem','فهد':'Fahad','ناصر':'Nasser','عبداللطيف':'Abdullatif','ابراهيم':'Ibrahim','اسماعيل':'Ismail','حسن':'Hassan','حسين':'Hussein','حمد':'Hamad','عبدالوهاب':'Abdulwahab','عمر':'Omar','عمرو':'Amr','سعد':'Saad','سعود':'Saud','سارة':'Sarah','مريم':'Maryam','فاطمة':'Fatima','نورة':'Noura','نورا':'Noura','عائشة':'Aisha','زينب':'Zainab','ريم':'Reem','هند':'Hind','لولوة':'Lulwa','الوزان':'Al-Wazzan','الكويت':'Kuwait','عبدالعال':'Abdel Aal','عبدالمحسن':'Abdulmohsen','عبدالكريم':'Abdulkarim','عبدالمجيد':'Abdulmajeed','عبدالحميد':'Abdulhamid','عبدالفتاح':'Abdulfattah','عبدالرزاق':'Abdulrazzaq','عبدالسلام':'Abdulsalam','محمدين':'Mohamedein','ياسين':'Yassin','يحيى':'Yahya','ايمن':'Ayman','ايهاب':'Ehab','مروان':'Marwan','معتز':'Moataz','كريم':'Karim','شريف':'Sherif','وليد':'Waleed','تامر':'Tamer','هاني':'Hany','عماد':'Emad','ماجد':'Majed','نايف':'Nayef','فيصل':'Faisal','بدر':'Bader','راشد':'Rashed','جاسم':'Jassim','جمال':'Jamal','رياض':'Riyadh','عبدالهادي':'Abdulhadi','مبارك':'Mubarak','منصور':'Mansour','سلطان':'Sultan','مشعل':'Mishal','خليفة':'Khalifa','حمدان':'Hamdan','غانم':'Ghanem','عادل':'Adel','سيد':'Sayed','سعيد':'Saeed','سيف':'Saif','حمزة':'Hamza','دلال':'Dalal','شيخة':'Sheikha','لطيفة':'Latifa','جواهر':'Jawaher','منى':'Mona','هبة':'Heba','دعاء':'Doaa','اسماء':'Asmaa','ايمان':'Eman','امل':'Amal','نوف':'Nouf','شهد':'Shahad','دانة':'Dana','فرح':'Farah','حصة':'Hessa','غادة':'Ghada','نهى':'Noha','رحمة':'Rahma','ملك':'Malak','علا':'Ola','ياسمين':'Yasmin'});
+const letters={'ا':'a','ب':'b','ت':'t','ث':'th','ج':'j','ح':'h','خ':'kh','د':'d','ذ':'dh','ر':'r','ز':'z','س':'s','ش':'sh','ص':'s','ض':'d','ط':'t','ظ':'z','ع':'a','غ':'gh','ف':'f','ق':'q','ك':'k','ل':'l','م':'m','ن':'n','ه':'h','و':'w','ي':'y','ى':'a','ة':'a','ء':'','ؤ':'w','ئ':'y','گ':'g','چ':'ch','پ':'p','ڤ':'v'};
+function romanWord(word){
+ const key=arKey(word);if(Object.hasOwn(nameLexicon,key))return nameLexicon[key];
+ const prefix=key.startsWith('ال')&&key.length>3?'Al-':'',rest=prefix?key.slice(2):key;
+ const latin=[...rest].map((ch,i)=>ch==='ي'&&i>0?'i':ch==='و'&&i>0?'ou':letters[ch]??ch).join('');
+ return prefix+(latin[0]?.toUpperCase()||'')+latin.slice(1);
 }
+function romanize(value){return asciiDigits(arKey(value)).replace(/\p{Script=Arabic}+/gu,romanWord);}
+function languagePair(value){
+ const raw=asciiDigits(fmt(value)),parts=raw.split(/\n|\||\s+\/\s+/).map(fmt).filter(Boolean);
+ const ar=parts.filter(v=>arabicScript.test(v)).join('\n'),en=parts.filter(v=>!arabicScript.test(v)).join('\n');
+ return {ar,en};
+}
+function englishCustomer(name,gender='',override=''){
+ const raw=fmt(name),pair=languagePair(raw);
+ if(!raw)return '';
+ const titleSource=arKey(pair.ar),titleMatch=titles.find(([pattern])=>pattern.test(titleSource));
+ const title=titleMatch?(/^(?:الاستاذة|استاذة)/.test(titleSource)?'Ms.':titleMatch[1]):'';
+ let value=fmt(override)||pair.en||romanize(titleMatch?titleSource.replace(titleMatch[0],''):titleSource);
+ if(arabicScript.test(value))value=romanize(value);
+ const chosen={male:'Mr.',mrs:'Mrs.',female:'Ms.'}[gender];
+ if(value&&!honorific.test(value)&&(title||chosen))value=(title||chosen)+' '+value;
+ return fmt(value);
+}
+const placeWords=Object.freeze({
+ 'مدرسة جون الكويت الابتدائية':'Kuwait Bay Primary School','مدرسة جون الكويت':'Kuwait Bay School','مدرسة الصفا المتوسطة':'Al-Safa Intermediate School','مدرسة الصفا':'Al-Safa School',
+ 'محافظة مبارك الكبير':'Mubarak Al-Kabeer Governorate','محافظة العاصمة':'Capital Governorate','محافظة حولي':'Hawalli Governorate','محافظة الفروانية':'Farwaniya Governorate','محافظة الاحمدي':'Ahmadi Governorate','محافظة الجهراء':'Jahra Governorate',
+ 'مطار الكويت الدولي':'Kuwait International Airport','مدينة الكويت':'Kuwait City','المسائل':'Al-Masayel','المسايل':'Al-Masayel','العدان':'Al-Adan','مشرف':'Mishref','الصباح السالم':'Sabah Al-Salem','صباح السالم':'Sabah Al-Salem','السالمية':'Salmiya','الفنطاس':'Fintas','السرة':'Al-Surra','الدعية':'Al-Daiya','الصفا':'Al-Safa','حولي':'Hawalli','المسيلة':'Messila','العارضية':'Ardiya','صباح الناصر':'Sabah Al-Nasser','سلوى':'Salwa','الرميثية':'Rumaithiya','بيان':'Bayan','الجابرية':'Jabriya','الفروانية':'Farwaniya','خيطان':'Khaitan','الفحيحيل':'Fahaheel','المنقف':'Mangaf','المهبولة':'Mahboula','ابو حليفة':'Abu Halifa','القرين':'Al-Qurain','العقيلة':'Al-Eqaila','القصور':'Al-Qusour','مبارك الكبير':'Mubarak Al-Kabeer','الزهراء':'Al-Zahra','حطين':'Hateen','السلام':'Al-Salam','الشهداء':'Al-Shuhada','الصديق':'Al-Siddeeq','الشويخ':'Shuwaikh','شرق':'Sharq','القبلة':'Qibla','المرقاب':'Mirqab','جليب الشيوخ':'Jleeb Al-Shuyoukh','الضجيج':'Al-Dajeej','صبحان':'Subhan','المنزل':'Home','البيت':'Home','المدرسة':'School',
+ 'محافظة':'Governorate','منطقة':'Area','قطعة':'Block','شارع':'Street','جادة':'Lane','طريق':'Road','منزل':'House','عمارة':'Building','برج':'Tower','مجمع':'Complex','الدور':'Floor','مدرسة':'School','الابتدائية':'Primary','المتوسطة':'Intermediate','الثانوية':'Secondary','للبنات':'Girls','للبنين':'Boys'
+});
+function suggestPlace(value){
+ const raw=asciiDigits(arKey(value));if(!raw||!arabicScript.test(raw))return raw;
+ let out=raw;
+ for(const [ar,en] of Object.entries(placeWords).sort((a,b)=>b[0].length-a[0].length))out=out.replace(new RegExp('(?<![\\p{Script=Arabic}])'+ar+'(?![\\p{Script=Arabic}])','gu'),en);
+ return romanize(out).replace(/\s+/g,' ').trim();
+}
+const dayWords={'الاحد':'Sunday','الاثنين':'Monday','الاثنان':'Monday','الثلاثاء':'Tuesday','الاربعاء':'Wednesday','الخميس':'Thursday','الجمعة':'Friday','السبت':'Saturday'};
+function suggestDays(value){
+ let v=arKey(value);if(!v)return '';
+ v=v.replace(/يوميا/g,'Daily').replace(/كل يوم/g,'Every day').replace(/من\s+(?=ال)/g,'').replace(/الى|حتى/g,'to').replace(/و(?=ال(?:احد|اثنين|اثنان|ثلاثاء|اربعاء|خميس|جمعة|سبت))/g,'and ');
+ for(const [ar,en] of Object.entries(dayWords))v=v.replaceAll(ar,en);
+ v=v.replace(/\s+و\s+/g,' and ').replace(/،/g,',').trim();
+ return arabicScript.test(v)?'':asciiDigits(v);
+}
+const vehicleWords={'سيارة مع سائق خاص':'Private car with chauffeur','سيارة مع سائق':'Car with chauffeur','سيارة صالون':'Sedan','صالون':'Sedan','سيارة عائلية':'Family car','سيارة فاخرة':'Luxury car'};
+function suggestVehicle(value){return vehicleWords[arKey(value)]||'';}
+function completePair(value,suggest){
+ const {ar,en}=languagePair(value);return [ar,en||suggest(ar)].filter(Boolean).join('\n');
+}
+function stopRows(value){
+ return fmt(value).split('\n').filter(fmt).map(line=>{
+  const parts=line.split('|').map(fmt);
+  if(parts.length===1)return {...languagePair(parts[0]),time:''};
+  if(parts.length===2&&clockValue(parts[1]))return {...languagePair(parts[0]),time:displayTime(clockValue(parts[1]))};
+  if(parts.length===2&&!arabicScript.test(parts[0])&&!arabicScript.test(parts[1]))return {ar:'',en:parts.join(' | '),time:''};
+  const pair=languagePair(parts.slice(0,2).join('|'));const time=parts.slice(2).join(' | ');return {...pair,time:clockValue(time)?displayTime(clockValue(time)):time};
+ });
+}
+function serializeStops(rows){return rows.filter(r=>fmt(r.ar)||fmt(r.en)||fmt(r.time)).map(r=>[fmt(r.ar).replace(/[\n|]/g,' '),fmt(r.en).replace(/[\n|]/g,' '),fmt(r.time).replace(/[\n|]/g,' ')].join(' | ')).join('\n');}
+function completeStops(value){return serializeStops(stopRows(value).map(r=>({...r,en:r.en||suggestPlace(r.ar)})));}
 // Keep the AM/PM time together when an Arabic weekday appears on the same line.
 function routeTimeText(v){
  return /[\u0600-\u06ff]/.test(v)?'\u2067'+v.replace(/\b\d{1,2}:\d{2}(?:\s*[AP]M)?\b/gi,t=>'\u2066'+t+'\u2069')+'\u2069':v;
 }
 
 const arabicScript=/\p{Script=Arabic}/u,latinScript=/\p{Script=Latin}/u;
-const bilingualFields=['customer','pickup','destination','vehicle','days','coverage','payment'];
+const bilingualFields=['pickup','destination','vehicle','days','coverage','payment'];
 function bilingualValue(value){const v=fmt(value);return !v||!/[\p{L}]/u.test(v)||arabicScript.test(v)&&latinScript.test(v);}
 // Language completeness is guidance, never a barrier to preview or approval.
 function bilingualWarnings(input){
@@ -151,7 +220,6 @@ function bilingualWarnings(input){
  const labels={customer:'اسم العميل',pickup:'نقطة الانطلاق',destination:'الوجهة',vehicle:'السيارة / الخدمة',days:'الأيام',coverage:'تفاصيل الباقة',payment:'طريقة الدفع'};
  for(const k of bilingualFields){
   if(k==='payment'&&d.payment==='__other__')continue;
-  if(k==='customer'&&/^عميل\s*[—–-]\s*\+?\d+$/.test(fmt(d[k])))continue;
   if(!bilingualValue(d[k]))missing.push(labels[k]);
  }
  if(d.payment==='__other__'&&!bilingualValue(d.paymentOther))missing.push('طريقة الدفع');
@@ -176,7 +244,13 @@ function money(n){return Number(n).toFixed(3)+' K.D';}
 function displayDate(s){return /^\d{4}-\d{2}-\d{2}$/.test(s||'')?s.split('-').reverse().join('/'):s;}
 function displayTime(s){const m=/^(\d{2}):(\d{2})$/.exec(s||'');return m?String(Number(m[1])%12||12).padStart(2,'0')+':'+m[2]+' '+(Number(m[1])<12?'AM':'PM'):s;}
 function tripVehicle(d){const parts=s=>String(s||'').split('\n').map(t=>t.trim()).filter(Boolean);const v=parts(d.vehicle),q=parts(d.route);const ar=x=>x.filter(t=>/[\u0600-\u06ff]/.test(t)).join(' – '),en=x=>x.filter(t=>!/[\u0600-\u06ff]/.test(t)).join(' – ');return [[ar(v),ar(q)].filter(Boolean).join(' – '),[en(v),en(q)].filter(Boolean).join(' – ')].filter(Boolean).join('\n');}
-const commonFor=type=>type==='trip'?common.map(f=>f[0]==='vehicle'?['vehicle','السيارة / الخدمة (عربي / إنجليزي)','textarea',false,240]:f[0]==='issue'?['issue','تاريخ الحجز','date']:f[0]==='phone'?['phone','رقم العميل','tel',false,30]:f):type==='rental'?commonFor('subscription').map(f=>f[0]==='destination'?['destination','📍 نطاق التنقّل (عربي / إنجليزي)','textarea',false,400]:f):type==='subscription'?common.flatMap(f=>f[0]==='customer'?[['customer','اسم العميل / الجهة (عربي / إنجليزي)','textarea',false,260],['customerGender','لقب العميل (اختياري)','customer-gender']]:f[0]==='vehicle'?[[f[0],f[1],'textarea',f[3],f[4]]]:[f]):common;
+const commonFor=type=>common.map(f=>{
+ if(type==='trip'&&f[0]==='issue')return ['issue','تاريخ الحجز','date'];
+ if(type==='trip'&&f[0]==='phone')return ['phone','رقم العميل','tel',false,30];
+ if(type==='rental'&&f[0]==='destination')return ['destination','📍 نطاق التنقّل (عربي / إنجليزي)','textarea',false,400];
+ if(type==='subscription'&&['pickup','destination'].includes(f[0]))return [f[0],f[0]==='pickup'?'📍 نقطة الانطلاق':'📍 الوجهة','route-pair',false,800];
+ return f;
+});
 function validate(input){
  let d={...input};
  if(d.payment==='__other__')d.payment=fmt(d.paymentOther);
@@ -200,7 +274,11 @@ function validate(input){
   if(fmt(d.customer)&&fmt(d.customer).replace(/^عميل\s*[—–-]\s*/,'').replace(/^\+965\s*/,'')===fmt(d.phone).replace(/^\+965\s*/,''))d.customer='';
   for(const id of ['passengers','children','bags'])if(fmt(d[id])&&!Number.isInteger(Number(d[id])))throw Error('أعداد الركاب والأطفال والحقائب غير صحيحة.');
   if(fmt(d.children)&&fmt(d.passengers)&&Number(d.children)>Number(d.passengers))throw Error('عدد الأطفال أكبر من إجمالي الركاب.');
- }else d.customer=subscriptionCustomer(d.customer,d.customerGender);
+ }
+ if(fmt(d.customer)){d.customerOriginal=fmt(d.customerOriginal)||fmt(d.customer);d.customer=englishCustomer(d.customer,d.customerGender,d.customerEnglish);}
+ delete d.customerEnglish;
+ if(d.type==='subscription'){for(const id of ['pickup','destination'])d[id]=completePair(d[id],suggestPlace);d.days=completePair(d.days,suggestDays);d.stops=completeStops(d.stops);}
+ if(fmt(d.vehicle)&&!bilingualValue(d.vehicle)){const pair=languagePair(d.vehicle),en=suggestVehicle(pair.ar);if(en)d.vehicle=[pair.ar,en].join('\n');}
  if(d.type==='subscription'&&fmt(d.start)&&fmt(d.end)&&d.end<d.start)throw Error('تاريخ نهاية الاشتراك يسبق البداية.');
  if(d.type==='rental')rentalSchedule(d);
  if(fmt(d.quantity)&&(!Number.isSafeInteger(Number(d.quantity))||Number(d.quantity)<=0))throw Error('أدخل عددًا صحيحًا أكبر من صفر.');
@@ -518,7 +596,7 @@ async function renderInvoice(d,link){
   }
   add('number','رقم الفاتورة','Invoice No.');
   add('issue','تاريخ الإصدار','Issue Date',displayDate(d.issue));
-  add('customer','العميل','Customer',subscriptionCustomer(d.customer,d.customerGender));
+  add('customer','العميل','Customer',d.customer);
   add('phone','رقم العميل','Client No.');
   if(d.rentalKind&&fmt(d.start)&&fmt(schedule.end)&&fmt(schedule.count))rows.push({id:'schedule',h:132});
   else {
@@ -590,11 +668,11 @@ async function renderInvoice(d,link){
   }
   c.restore();y=bottom;
  }else if(sub){
-  const stopData=[{place:d.pickup,time:d.pickupTime,id:'pickup'},...fmt(d.stops).split('\n').filter(fmt).map(stop=>{const parts=stop.split('|').map(fmt);return {place:parts.slice(0,2).join(' | '),time:parts.slice(2).join(' | ')};}),{place:d.destination,time:d.destinationTime,id:'destination'}].filter(({place,time})=>fmt(place)||fmt(time));
+  const stopData=[{place:d.pickup,time:d.pickupTime,id:'pickup'},...stopRows(d.stops).map(({ar,en,time})=>({place:[ar,en].filter(Boolean).join(' | '),time,id:'stop'})),{place:d.destination,time:d.destinationTime,id:'destination'}].filter(({place,time})=>fmt(place)||fmt(time));
   const route=stopData.map(({place,time,id})=>{
    const parts=fmt(place).split(/\n|\|/).map(fmt).filter(Boolean);
    const group=ar=>parts.filter(t=>/[\u0600-\u06ff]/.test(t)===ar).flatMap(t=>lines(t,297,23,true));
-   const ar=group(true),en=group(false);if(!ar.length&&!en.length&&fmt(time)&&id){ar.push(id==='pickup'?'توقيت الانطلاق':'توقيت الوجهة / العودة');en.push(id==='pickup'?'Pickup time':'Return time');}const times=fmt(time)?lines(displayTime(fmt(time)),258,22,true):[];
+   const ar=group(true),en=group(false);if(!ar.length&&!en.length&&fmt(time)&&id){ar.push(id==='pickup'?'توقيت الانطلاق':'توقيت الوجهة / العودة');en.push(id==='pickup'?'Pickup time':'Return time');}const times=fmt(time)?lines(clockValue(time)?displayTime(clockValue(time)):fmt(time),240,22,true):[];
    return {ar,en,times,id,h:Math.max(1,ar.length,en.length,times.length)*28+14};
   });
   const rows=[];
@@ -606,15 +684,16 @@ async function renderInvoice(d,link){
   }
   add('number','رقم الفاتورة','Invoice No.');
   add('issue','تاريخ الإصدار','Issue Date',displayDate(d.issue));
-  add('customer','العميل','Customer',subscriptionCustomer(d.customer,d.customerGender));add('phone','رقم العميل','Client No.');
+  add('customer','العميل','Customer',d.customer);add('phone','رقم العميل','Client No.');
   if(fmt(d.start)&&fmt(d.end))add('start','فترة الاشتراك','Subscription Period',displayDate(d.start)+' – '+displayDate(d.end));
   else{add('start','بداية الاشتراك','Start Date',displayDate(d.start));add('end','نهاية الاشتراك','End Date',displayDate(d.end));}
   add('subscriptionKind','نوع الاشتراك','Subscription Type',subscriptionKinds[d.subscriptionKind]);
   const total=r=>r.reduce((n,x)=>n+x.h,0);
   if(unit){add('quantity',unit[1],unit[3],qty);if(fmt(d.unitPrice))add('unitPrice',unit[0],unit[2],money(d.unitPrice));}
-  const dayLines=fmt(d.days)?lines(d.days,890,23,true):[];
-  const routeHeader=45+dayLines.length*28;
-  if(route.length||dayLines.length)rows.push({id:'route',h:total(route)+routeHeader+10});
+  const dayPair=languagePair(d.days),dayAr=dayPair.ar?lines(dayPair.ar,425,23,true):[],dayEn=dayPair.en?lines(dayPair.en,425,23,true):[];
+  const dayCount=Math.max(dayAr.length,dayEn.length);
+  const routeHeader=45+dayCount*28;
+  if(route.length||dayCount)rows.push({id:'route',h:total(route)+routeHeader+10});
   add('vehicle','السيارة','Vehicle');
   if(d.status==='partial'&&fmt(d.paid))add('paid','المبلغ المدفوع','Paid Amount',money(d.paid));
   add('payment','طريقة الدفع','Payment Method');
@@ -635,14 +714,15 @@ async function renderInvoice(d,link){
     markPanel(30,pos+3,940,h-6,false,11);
     headingText('مسار الاشتراك',951,pos+29,30,accent,'right',240);
     headingText('Subscription Route',48,pos+29,29,accent,'left',272);
-    dayLines.forEach((v,j)=>valueText(v,500,pos+53+j*28,23,bodyInk,'center',890));
+    dayAr.forEach((v,j)=>valueText(v,929,pos+53+j*28,23,bodyInk,'right',425));
+    dayEn.forEach((v,j)=>valueText(v,50,pos+53+j*28,23,bodyInk,'left',425));
     let sy=pos+routeHeader+pad/2;
     route.forEach(({ar,en,times,id,h},k)=>{
      if(k){c.strokeStyle=subscriptionPalette.rule;c.beginPath();c.moveTo(49,sy);c.lineTo(950,sy);c.stroke();}
-     if(ar.length||en.length)rowIcon(id||'destination',950,sy+18);
+     if(ar.length||en.length)rowIcon(id==='stop'?'destination':id||'destination',950,sy+18);
      ar.forEach((v,j)=>valueText(v,929,sy+25+j*28,23,bodyInk,'right',297));
      en.forEach((v,j)=>valueText(v,50,sy+25+j*28,23,bodyInk,'left',297));
-     if(times.length){rowIcon('time',365,sy+18);times.forEach((v,j)=>valueText(routeTimeText(v),505,sy+25+j*28,22,bodyInk,'center',245));}
+     if(times.length){rowIcon('time',365,sy+18);times.forEach((v,j)=>{valueText(routeTimeText(v),495,sy+25+j*28,22,bodyInk,'center',222);if(/\b(?:AM|PM)$/i.test(v))valueText(/AM$/i.test(v)?'ص':'م',609,sy+25+j*28,20,bodyInk,'center',28);});}
      sy+=h;
     });
    }else{
@@ -924,6 +1004,36 @@ function mount(admin){
   if(!switchMode)completedSteps=new Set();
   resetPreview();buildSteps(invoiceFields(type.value,kind),switchMode?active:undefined);
   for(const [k,v] of Object.entries(d)){const el=$('gen-'+k);if(el&&k!=='type'&&k!=='number')el.value=v??'';}
+  const customer=$('gen-customer'),english=$('gen-customerEnglish'),titleChoice=$('gen-customerGender');
+  if(d.customerOriginal)customer.value=d.customerOriginal;
+  let customEnglish=fmt(d.customerEnglish)||(d.customerOriginal?fmt(d.customer):'');
+  function suggestName(){english.value=englishCustomer(customer.value,titleChoice.value,customEnglish);}
+  customer.addEventListener('input',()=>{customEnglish='';suggestName();});
+  english.addEventListener('input',()=>{customEnglish=english.value;});
+  titleChoice.addEventListener('change',()=>{const plain=fmt(english.value).replace(/^(?:Mr|Mrs|Ms)\.\s+/i,'');customEnglish=plain;suggestName();});
+  suggestName();
+  if(type.value==='subscription'){
+   for(const [id,suggest] of [['pickup',suggestPlace],['destination',suggestPlace],['days',suggestDays]]){
+    const hidden=$('gen-'+id),ar=$('gen-'+id+'-ar'),en=$('gen-'+id+'-en'),pair=languagePair(hidden.value);
+    ar.value=pair.ar;en.value=pair.en||suggest(ar.value);
+    const syncPair=()=>{hidden.value=[fmt(ar.value),fmt(en.value)].filter(Boolean).join('\n');};
+    ar.addEventListener('input',()=>{en.value=suggest(ar.value);syncPair();});en.addEventListener('input',syncPair);syncPair();
+   }
+   const list=$('gen-stop-list'),storage=$('gen-stops');
+   const syncStops=()=>{storage.value=serializeStops([...list.children].map(row=>({ar:row.querySelector('[data-stop-ar]').value,en:row.querySelector('[data-stop-en]').value,time:row.querySelector('[data-stop-time]').value||row.dataset.legacyTime||''})));};
+   function addStop(data={}){
+    const row=document.createElement('div');row.className='gen-stop';
+    row.innerHTML='<label>المحطة بالعربية<input type="text" data-stop-ar dir="rtl" maxlength="250" placeholder="المنطقة أو المدرسة"></label><label>بالإنجليزية<input type="text" data-stop-en dir="ltr" maxlength="250" placeholder="اقتراح قابل للتعديل"></label><label>موعد المحطة (اختياري)<input type="time" data-stop-time step="60"></label><button class="ghost-button gen-remove-stop" type="button">حذف المحطة</button>';
+    const ar=row.querySelector('[data-stop-ar]'),en=row.querySelector('[data-stop-en]'),time=row.querySelector('[data-stop-time]');
+    ar.value=data.ar||'';en.value=data.en||suggestPlace(ar.value);time.value=clockValue(data.time);if(data.time&&!time.value){row.dataset.legacyTime=data.time;const note=document.createElement('p');note.className='gen-language-hint';note.textContent='موعد محفوظ سابقًا: '+data.time;row.append(note);}
+    ar.addEventListener('input',()=>{en.value=suggestPlace(ar.value);syncStops();});en.addEventListener('input',syncStops);
+    time.addEventListener('input',()=>{delete row.dataset.legacyTime;syncStops();});time.addEventListener('change',()=>{delete row.dataset.legacyTime;syncStops();});
+    row.querySelector('button').addEventListener('click',()=>{row.remove();syncStops();markStep(list.closest('.gen-step'),false);});
+    list.append(row);syncStops();return ar;
+   }
+   const loaded=stopRows(storage.value);for(const row of loaded)addStop(row);
+   $('gen-add-stop').addEventListener('click',()=>{addStop().focus();markStep(list.closest('.gen-step'),false);});
+  }
   const pay=$('gen-payment'),other=$('gen-paymentOther');
   if(fmt(d.payment)){
    if(isCash(d.payment))pay.value=paymentMethods[0];
@@ -1011,7 +1121,8 @@ function mount(admin){
  $('gen-approve').addEventListener('click',async()=>{if(!pending||busy)return;busy=true;const btn=$('gen-approve');btn.disabled=true;$('gen-edit').disabled=true;let path='';let stored=false,inserted=false;const p=pending;try{
  const {data:session,error:sessionError}=await admin.supabase.auth.getUser();if(sessionError||!admin.isAuthorized(session?.user))throw Error('أعد تسجيل الدخول.');
  await admin.assertPdf(p.file);path=admin.createUuid()+'.pdf';const {error:up}=await admin.supabase.storage.from('invoices').upload(path,p.file,{contentType:'application/pdf',cacheControl:'3600',upsert:false});if(up)throw up;stored=true;
- const {error:db}=await admin.supabase.from('invoices').insert({customer_name:fmt(p.d.customer)||fmt(p.d.phone)||'بدون اسم',customer_email:null,invoice_number:p.d.number,file_path:path,file_size:p.file.size,notes:'قالب '+p.d.type,secure_token:p.token,short_code:p.code,is_enabled:true});if(db)throw db;inserted=true;
+ const adminName=[fmt(p.d.customerOriginal),fmt(p.d.customer)].filter((v,i,a)=>v&&a.indexOf(v)===i).join(' / ');
+ const {error:db}=await admin.supabase.from('invoices').insert({customer_name:(adminName.length<=100?adminName:fmt(p.d.customer))||fmt(p.d.phone)||'بدون اسم',customer_email:null,invoice_number:p.d.number,file_path:path,file_size:p.file.size,notes:'قالب '+p.d.type,secure_token:p.token,short_code:p.code,is_enabled:true});if(db)throw db;inserted=true;
  let draftWarning='';const issued={payload:p.d,issued_at:new Date().toISOString()};const {error:sourceError}=p.draftId?await admin.supabase.from('invoice_drafts').update(issued).eq('id',p.draftId):await admin.supabase.from('invoice_drafts').insert(issued);if(sourceError)draftWarning=' (تعذّر حفظ بيانات إعادة التنسيق؛ الفاتورة محفوظة).';
  draftId=null;reservedNumber='';fields();say('تم إصدار الفاتورة بنجاح'+draftWarning);await admin.loadInvoices();admin.showLinkModal(p.d.number,p.link);await loadDrafts();
  }catch(err){if(stored&&!inserted)await admin.supabase.storage.from('invoices').remove([path]);if(String(err.message||'').includes('GT_NUMBER_STALE')){
@@ -1020,5 +1131,5 @@ function mount(admin){
  root.addEventListener('generator-activate',requestNumber);
  fields();loadDrafts();
 }
-window.GreenTopInvoiceGenerator=Object.freeze({mount,validate,requireBilingual,bilingualWarnings,qrMatrix,renderInvoice,pdfFromCanvas,rentalSchedule,calculatedGross,pricingSummary,calculatedTotal,invoiceFields,invoiceFormSteps,cashNotice,isCash,clockValue,field,drawPaymentSeal,paymentSealPalettes,rentalPalette});
+window.GreenTopInvoiceGenerator=Object.freeze({mount,validate,requireBilingual,bilingualWarnings,englishCustomer,suggestPlace,suggestDays,stopRows,serializeStops,qrMatrix,renderInvoice,pdfFromCanvas,rentalSchedule,calculatedGross,pricingSummary,calculatedTotal,invoiceFields,invoiceFormSteps,cashNotice,isCash,clockValue,field,drawPaymentSeal,paymentSealPalettes,rentalPalette});
 })();
