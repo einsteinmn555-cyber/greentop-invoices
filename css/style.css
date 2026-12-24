@@ -776,3 +776,163 @@ button {
   .announcement-track.is-running .announcement-messages { flex-wrap: wrap; justify-content: center; white-space: normal; padding-inline: 12px; }
   .announcement-track .announcement-copy, .announcement-toggle { display: none !important; }
 }
+
+
+/* Decorative landmark lights are pinned to the original artwork, not the viewport.
+   No scripts, network requests, or changes to the approved invoice templates. */
+.skyline-art {
+  position: relative;
+  width: 100%;
+  line-height: 0;
+}
+.skyline-lights {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  direction: ltr;
+}
+.skyline-spark {
+  position: absolute;
+  z-index: 2;
+  width: clamp(1.65px, .48vw, 3px);
+  height: clamp(1.65px, .48vw, 3px);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  color: #fffbdc;
+  background: #fffff5;
+  box-shadow: 0 0 2px .55px #fff7cc, 0 0 5px 1.2px #f8d875;
+  opacity: .34;
+  animation: skyline-twinkle 5.5s ease-in-out infinite;
+}
+.skyline-spark-star::before,
+.skyline-spark-star::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 2.9em;
+  height: .49em;
+  content: "";
+  font-size: clamp(1.4px, .42vw, 2.6px);
+  transform: translate(-50%, -50%);
+  border-radius: 90%;
+  background: currentColor;
+  opacity: .8;
+}
+.skyline-spark-star::after { transform: translate(-50%, -50%) rotate(90deg); }
+@keyframes skyline-twinkle {
+  0%, 10%, 100% { opacity: .14; transform: translate(-50%, -50%) scale(.72); }
+  28% { opacity: .36; transform: translate(-50%, -50%) scale(.82); }
+  42% { opacity: 1; transform: translate(-50%, -50%) scale(1.18); }
+  56%, 72% { opacity: .39; transform: translate(-50%, -50%) scale(.84); }
+  83% { opacity: .72; transform: translate(-50%, -50%) scale(1); }
+}
+.skyline-beacon {
+  position: absolute;
+  z-index: 3;
+  width: clamp(2.5px, .69vw, 4.3px);
+  height: clamp(2.5px, .69vw, 4.3px);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--beacon-core);
+  box-shadow: 0 0 2px 1px var(--beacon-color), 0 0 7px 2px var(--beacon-color), 0 0 12px 3px var(--beacon-halo);
+  animation: skyline-beacon-pulse 3s ease-in-out infinite;
+}
+.skyline-plane-green {
+  left: 8.6%;
+  top: 14.42%;
+  --beacon-core: #d6ffdd;
+  --beacon-color: #10ff40;
+  --beacon-halo: #1bff5475;
+  animation-duration: 3.2s;
+  animation-delay: -.7s;
+}
+.skyline-tower-red {
+  left: 51.3%;
+  top: 5.05%;
+  --beacon-core: #ffe0dc;
+  --beacon-color: #ff263d;
+  --beacon-halo: #ff163d77;
+  animation-duration: 3.9s;
+  animation-delay: -1.8s;
+}
+@keyframes skyline-beacon-pulse {
+  0%, 53%, 100% { opacity: .06; }
+  15%, 32% { opacity: 1; }
+  42% { opacity: .22; }
+}
+/* Kuwait flag: green, white, red from top to bottom on each tower shaft.
+   The dark shaft/background remains visible between individual light points. */
+.skyline-flag {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  clip-path: polygon(29% 0, 71% 0, 100% 100%, 0 100%);
+  animation: skyline-flag-glow 6s ease-in-out infinite;
+}
+.skyline-flag-single { left: 42.25%; top: 57.4%; width: 2.85%; height: 24.5%; }
+.skyline-flag-double { left: 49.55%; top: 59.1%; width: 3.75%; height: 22.8%; }
+.skyline-flag > span {
+  display: block;
+  flex: 1 1 0;
+  min-height: 0;
+  background-image: radial-gradient(circle, var(--dot-core) 0%, var(--dot-core) 14%, var(--dot-color) 27%, var(--dot-halo) 43%, transparent 66%);
+  background-size: clamp(2.9px, .83vw, 4.5px) clamp(2.9px, .83vw, 4.5px);
+  background-position: center;
+}
+.skyline-flag .flag-green { --dot-core:#e5ffdf; --dot-color:#23f959; --dot-halo:#18ff3566; background-color:#0b641c30; }
+.skyline-flag .flag-white { --dot-core:#fff; --dot-color:#f1fff7; --dot-halo:#f4fff580; background-color:#cfe9db22; }
+.skyline-flag .flag-red { --dot-core:#ffe1db; --dot-color:#ff3046; --dot-halo:#ff203b88; background-color:#a8102630; }
+.skyline-flag-double { animation-delay: -3.1s; }
+@keyframes skyline-flag-glow {
+  0%, 100% { opacity: .82; }
+  42%, 67% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skyline-spark, .skyline-beacon, .skyline-flag { animation: none !important; opacity: .82; }
+}
+.skyline-spark.s01 { left:42.60%; top:43.029%; animation-duration:5.30s; animation-delay:-2.24s; }
+.skyline-spark.s02 { left:44.00%; top:43.269%; animation-duration:5.23s; animation-delay:-5.28s; }
+.skyline-spark.s03 { left:44.80%; top:44.471%; animation-duration:4.08s; animation-delay:-7.24s; }
+.skyline-spark.s04 { left:41.80%; top:45.192%; animation-duration:5.08s; animation-delay:-4.82s; }
+.skyline-spark.s05 { left:43.10%; top:45.913%; animation-duration:4.79s; animation-delay:-1.57s; }
+.skyline-spark.s06 { left:44.50%; top:46.635%; animation-duration:4.94s; animation-delay:-1.48s; }
+.skyline-spark.s07 { left:45.70%; top:48.317%; animation-duration:7.32s; animation-delay:-5.95s; }
+.skyline-spark.s08 { left:41.40%; top:48.798%; animation-duration:7.76s; animation-delay:-3.66s; }
+.skyline-spark.s09 { left:42.50%; top:50.240%; animation-duration:7.79s; animation-delay:-3.19s; }
+.skyline-spark.s10 { left:43.80%; top:50.000%; animation-duration:4.33s; animation-delay:-5.53s; }
+.skyline-spark.s11 { left:45.10%; top:51.683%; animation-duration:7.61s; animation-delay:-1.39s; }
+.skyline-spark.s12 { left:42.10%; top:52.644%; animation-duration:5.51s; animation-delay:-1.67s; }
+.skyline-spark.s13 { left:43.20%; top:54.087%; animation-duration:6.67s; animation-delay:-5.65s; }
+.skyline-spark.s14 { left:44.60%; top:54.808%; animation-duration:4.43s; animation-delay:-0.84s; }
+.skyline-spark.s15 { left:43.60%; top:56.010%; animation-duration:5.24s; animation-delay:-1.97s; }
+.skyline-spark.s16 { left:50.70%; top:40.865%; animation-duration:6.80s; animation-delay:-6.19s; }
+.skyline-spark.s17 { left:52.10%; top:41.106%; animation-duration:3.62s; animation-delay:-3.56s; }
+.skyline-spark.s18 { left:49.50%; top:42.308%; animation-duration:4.46s; animation-delay:-5.17s; }
+.skyline-spark.s19 { left:53.40%; top:43.029%; animation-duration:6.74s; animation-delay:-2.01s; }
+.skyline-spark.s20 { left:48.50%; top:44.712%; animation-duration:4.72s; animation-delay:-4.91s; }
+.skyline-spark.s21 { left:50.60%; top:44.471%; animation-duration:7.17s; animation-delay:-0.05s; }
+.skyline-spark.s22 { left:52.30%; top:45.673%; animation-duration:6.39s; animation-delay:-4.56s; }
+.skyline-spark.s23 { left:54.20%; top:46.394%; animation-duration:7.12s; animation-delay:-6.31s; }
+.skyline-spark.s24 { left:47.70%; top:49.279%; animation-duration:4.65s; animation-delay:-0.23s; }
+.skyline-spark.s25 { left:49.20%; top:48.558%; animation-duration:4.83s; animation-delay:-7.17s; }
+.skyline-spark.s26 { left:51.00%; top:48.798%; animation-duration:4.74s; animation-delay:-6.19s; }
+.skyline-spark.s27 { left:53.40%; top:49.760%; animation-duration:5.38s; animation-delay:-4.71s; }
+.skyline-spark.s28 { left:54.80%; top:50.481%; animation-duration:6.87s; animation-delay:-4.95s; }
+.skyline-spark.s29 { left:48.60%; top:53.365%; animation-duration:6.48s; animation-delay:-7.57s; }
+.skyline-spark.s30 { left:50.30%; top:54.087%; animation-duration:6.53s; animation-delay:-1.90s; }
+.skyline-spark.s31 { left:51.90%; top:53.365%; animation-duration:6.95s; animation-delay:-7.24s; }
+.skyline-spark.s32 { left:53.60%; top:54.808%; animation-duration:6.46s; animation-delay:-5.09s; }
+.skyline-spark.s33 { left:49.70%; top:56.971%; animation-duration:4.46s; animation-delay:-0.02s; }
+.skyline-spark.s34 { left:51.40%; top:57.452%; animation-duration:5.51s; animation-delay:-2.21s; }
+.skyline-spark.s35 { left:52.80%; top:57.212%; animation-duration:6.87s; animation-delay:-6.94s; }
+.skyline-spark.s36 { left:50.90%; top:25.962%; animation-duration:5.17s; animation-delay:-0.27s; }
+.skyline-spark.s37 { left:51.80%; top:26.923%; animation-duration:6.63s; animation-delay:-0.44s; }
+.skyline-spark.s38 { left:50.00%; top:27.885%; animation-duration:4.53s; animation-delay:-5.61s; }
+.skyline-spark.s39 { left:52.70%; top:28.606%; animation-duration:6.18s; animation-delay:-2.93s; }
+.skyline-spark.s40 { left:51.10%; top:29.087%; animation-duration:4.36s; animation-delay:-6.44s; }
+.skyline-spark.s41 { left:49.70%; top:30.769%; animation-duration:6.47s; animation-delay:-0.98s; }
+.skyline-spark.s42 { left:52.40%; top:31.490%; animation-duration:7.40s; animation-delay:-6.83s; }
+.skyline-spark.s43 { left:50.80%; top:32.933%; animation-duration:6.97s; animation-delay:-6.47s; }
+.skyline-spark.s44 { left:51.90%; top:33.413%; animation-duration:7.58s; animation-delay:-7.43s; }
