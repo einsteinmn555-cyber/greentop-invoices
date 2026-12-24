@@ -2,16 +2,16 @@
 'use strict';
 const $=(id)=>document.getElementById(id);
 const company='شركة روتانا الوطنية لتقديم خدمات المساعدة للزوار';
-// A4 at 400 DPI. Layout coordinates remain unchanged; the physical export is sharper.
-const RENDER_SCALE=3.307,A4_WIDTH=3307,A4_HEIGHT=4677;
+// A4 at 550 DPI. Layout coordinates remain unchanged; the physical export is sharper.
+const RENDER_SCALE=4.547,A4_WIDTH=4547,A4_HEIGHT=6431;
 const rentalPalette=Object.freeze({
  paper:'#F0F6F7',accent:'#123C50',skyline:'#F4D49B',text:'#193746',value:'#183141',
  rule:'#A4BEC4',gold:'#A77B42',schedule:'#DCECEE',scheduleDivider:'#A3BCC2',
  secondary:'#375A67',rowLight:'#FAFCFC',rowDeep:'#E8F1F3',footer:'#DCECEE'
 });
 const types={subscription:['فاتورة اشتراك نقل','TRANSPORT SUBSCRIPTION INVOICE','#e3edf0','#294956'],trip:['فاتورة رحلة / مشوار','TRIP INVOICE','#fbf2e4','#174731'],rental:['فاتورة تأجير سيارة مع سائق','CHAUFFEURED CAR RENTAL INVOICE',rentalPalette.paper,rentalPalette.accent]};
-const common=[['number','رقم الفاتورة','text',true,80],['issue','تاريخ الإصدار','date'],['customer','اسم العميل / الجهة','text',false,100],['phone','رقم هاتف العميل','tel',false,30],['pickup','📍 نقطة الانطلاق (عربي / إنجليزي)','textarea',false,400],['destination','📍 الوجهة / نطاق التنقل (عربي / إنجليزي)','textarea',false,400],['vehicle','السيارة / نوع الخدمة','text',false,100]];
-const extra={subscription:[['start','بداية الاشتراك','date'],['end','نهاية الاشتراك','date'],['stops','المحطات الوسيطة بالترتيب، كل محطة في سطر (العربية | الإنجليزية | التوقيت)','textarea',false,2000],['days','مواعيد التوصيل (الأيام فقط)','textarea',false,180],['pickupTime','🕐 التوقيت عند نقطة الانطلاق','time-flex',false,200],['destinationTime','🕐 التوقيت عند الوجهة / العودة، إن وجد','time-flex',false,300]],trip:[['start','تاريخ الرحلة','date'],['time','وقت الرحلة','time'],['passengers','إجمالي الركاب (شامل الأطفال)','number'],['children','منهم أطفال / عدد الأطفال','number'],['bags','عدد الحقائب','number']]};
+const common=[['number','رقم الفاتورة','text',true,80],['issue','تاريخ الإصدار','date'],['customer','اسم العميل / الجهة (عربي / إنجليزي)','textarea',false,260],['phone','رقم هاتف العميل','tel',false,30],['pickup','📍 نقطة الانطلاق (عربي / إنجليزي)','textarea',false,400],['destination','📍 الوجهة / نطاق التنقل (عربي / إنجليزي)','textarea',false,400],['vehicle','السيارة / نوع الخدمة (عربي / إنجليزي)','textarea',false,240]];
+const extra={subscription:[['start','بداية الاشتراك','date'],['end','نهاية الاشتراك','date'],['stops','المحطات الوسيطة بالترتيب، كل محطة في سطر (العربية | الإنجليزية | التوقيت)','textarea',false,2000],['days','أيام التوصيل (عربي / إنجليزي)','textarea',false,260],['pickupTime','🕐 التوقيت عند نقطة الانطلاق','time-flex',false,200],['destinationTime','🕐 التوقيت عند الوجهة / العودة، إن وجد','time-flex',false,300]],trip:[['start','تاريخ الرحلة','date'],['time','وقت الرحلة','time'],['passengers','إجمالي الركاب (شامل الأطفال)','number'],['children','منهم أطفال / عدد الأطفال','number'],['bags','عدد الحقائب','number']]};
 const DAY=86400000;
 function calendarDate(value){
  const ms=Date.parse(value+'T00:00:00Z');
@@ -68,7 +68,7 @@ function invoiceFields(type,kind){
  const pricing=unit?[[type==='rental'&&kind==='hourly'?'duration':'quantity',unit[1],'number'],['unitPrice',unit[0],'number']]:[];
  return [...choice,...commonFor(type),...(type==='rental'?rentalFields(kind):extra[type]),...pricing,...end];
 }
-const end=[['amount','المبلغ الإجمالي (د.ك)','number'],['status','حالة السداد','select'],['paid','المبلغ المدفوع (د.ك)','number'],['payment','طريقة الدفع','payment-method',false,80],['paymentDate','تاريخ السداد','date'],['notes','📝 ملاحظات تظهر للعميل (عربي / إنجليزي)','textarea',false,600]];
+const end=[['amount','المبلغ الإجمالي (د.ك)','number'],['status','حالة السداد','select'],['paid','المبلغ المدفوع (د.ك)','number'],['payment','طريقة الدفع','payment-method',false,80],['paymentDate','تاريخ السداد','date'],['notes','📝 ملاحظات تظهر للعميل (عربي / إنجليزي)','textarea',false,1200]];
 const statuses={unpaid:'غير مدفوعة',paid:'مدفوعة بالكامل',partial:'مدفوعة جزئيًا'};
 const paymentMethods=Object.freeze(['نقدًا / Cash','رابط دفع / Payment Link','تحويل بنكي / Bank Transfer','بطاقة / Card']);
 const cashGreeting='عميلنا العزيز، أهلًا بك في جرين توب روتانا 💐';
@@ -103,7 +103,7 @@ const field=([id,label,type,required,max])=>{
  else if(type==='payment-method')control='<select id="gen-payment" name="payment"><option value="">بدون تحديد</option>'+paymentMethods.map(method=>'<option value="'+method+'">'+method.split(' / ')[0]+(isCash(method)?' (كاش)':'')+'</option>').join('')+'<option value="__other__">طريقة أخرى</option></select><input id="gen-paymentOther" name="paymentOther" type="text" maxlength="80" aria-label="طريقة دفع أخرى" placeholder="اكتب طريقة الدفع" hidden disabled>';
  else if(type==='time-flex')control=timeControl(id+'-picker',false)+'<textarea id="gen-'+id+'" name="'+id+'" rows="2" dir="auto" maxlength="'+max+'" aria-label="تفاصيل '+label+'" placeholder="يمكنك كتابة الوقت أو الاستثناءات في سطر جديد"></textarea>';
  else if(type==='time')control='<input class="gen-native-time" id="gen-'+id+'" name="'+id+'" type="time" step="60" autocomplete="off">';
- else if(type==='textarea')control='<textarea id="gen-'+id+'" name="'+id+'" rows="3" dir="auto" '+(required?'required ':'')+'maxlength="'+max+'" placeholder="'+(id==='stops'?'اسم المحطة | Station name | 5:00 PM':id==='days'?'من الأحد إلى الخميس':'العربية ثم الإنجليزية في سطر جديد')+'"></textarea>';
+ else if(type==='textarea')control='<textarea id="gen-'+id+'" name="'+id+'" rows="3" dir="auto" '+(required?'required ':'')+'maxlength="'+max+'" placeholder="'+(id==='stops'?'اسم المحطة | Station name | 5:00 PM':id==='days'?'من الأحد إلى الخميس / Sunday to Thursday':'العربية ثم الإنجليزية في سطر جديد')+'"></textarea>';
  else if(id==='number')control='<input id="gen-number" name="number" type="text" readonly aria-readonly="true" dir="ltr" placeholder="يُحدد تلقائيًا" autocomplete="off">';
  else control='<input id="gen-'+id+'" name="'+id+'" type="'+type+'" '+(required?'required ':'')+(max?'maxlength="'+max+'" ':'')+(type==='number'?'min="0" step="'+(id==='duration'?'any':['amount','paid','unitPrice'].includes(id)?'0.001':'1')+'" ':'')+'autocomplete="off">';
  return '<div class="field">'+fieldLabel+control+'</div>';
@@ -114,20 +114,47 @@ const subscriptionKinds={weekly:'أسبوعي / Weekly',monthly:'شهري / Mont
 const honorific=/^(?:Mr|Mrs|Ms|Miss|Dr|D|Eng|Prof|Capt|Rev|Sir|Madam|Mx)\.?(?=\s)/i;
 function englishCustomer(s){return String(s||'').split(/[\n|]/).map(fmt).filter(v=>v&&/\p{Script=Latin}/u.test(v)&&!/[^\p{Script=Latin}\p{M} .’'-]/u.test(v)).join(' ');}
 function subscriptionCustomer(name,gender){
- const english=fmt(name);
- if(!english||honorific.test(english)||!['male','female'].includes(gender))return english;
- return (gender==='male'?'Mr. ':'Ms. ')+english;
+ const value=fmt(name);
+ if(!value||!['male','female'].includes(gender))return value;
+ return value.split('\n').map(v=>latinScript.test(v)&&!arabicScript.test(v)&&!honorific.test(v)?(gender==='male'?'Mr. ':'Ms. ')+v:v) .join('\n');
 }
 // Keep the AM/PM time together when an Arabic weekday appears on the same line.
 function routeTimeText(v){
  return /[\u0600-\u06ff]/.test(v)?'\u2067'+v.replace(/\b\d{1,2}:\d{2}(?:\s*[AP]M)?\b/gi,t=>'\u2066'+t+'\u2069')+'\u2069':v;
 }
+
+const arabicScript=/\p{Script=Arabic}/u,latinScript=/\p{Script=Latin}/u;
+const bilingualFields=['customer','pickup','destination','vehicle','days','coverage','notes','payment'];
+function bilingualValue(value){const v=fmt(value);return !v||!/[\p{L}]/u.test(v)||arabicScript.test(v)&&latinScript.test(v);}
+function requireBilingual(input){
+ const d={...input};
+ for(const k of bilingualFields){
+  if(k==='payment'&&d.payment==='__other__')continue;
+  if(k==='customer'&&/^عميل\s*[—–-]\s*\+?\d+$/.test(fmt(d[k])))continue;
+  if(!bilingualValue(d[k]))throw Error('أدخل البيان بالعربية والإنجليزية: '+({customer:'اسم العميل',pickup:'نقطة الانطلاق',destination:'الوجهة',vehicle:'السيارة / الخدمة',days:'الأيام',coverage:'تفاصيل الباقة',notes:'الملاحظات',payment:'طريقة الدفع'}[k]));
+ }
+ if(d.payment==='__other__'&&!bilingualValue(d.paymentOther))throw Error('أدخل طريقة الدفع بالعربية والإنجليزية.');
+ if(fmt(d.stops))for(const line of d.stops.split('\n').filter(fmt)){const a=line.split('|');if(a.length<2||!arabicScript.test(a[0])||!latinScript.test(a[1]))throw Error('اكتب كل محطة: العربية | الإنجليزية | الوقت (مرة واحدة).');}
+ return d;
+}
+// Load licensed, versioned local font files before issuing a PDF. No third-party font service.
+let typographyPromise;
+function invoiceTypography(){
+ if(typeof FontFace==='undefined'||!document.fonts)return Promise.resolve();
+ if(!typographyPromise)typographyPromise=Promise.all([
+  ['GT Arabic','/assets/fonts/gt-arabic-bold-v1.ttf'],
+  ['GT Heading','/assets/fonts/gt-heading-bold-v1.ttf'],
+  ['GT Mechanical','/assets/fonts/gt-mechanical-open-zero-v1.ttf']
+ ].map(async ([family,url])=>{const face=new FontFace(family,'url('+url+')',{weight:'700'});await face.load();document.fonts.add(face);})).catch(e=>{typographyPromise=null;throw Error('تعذّر تحميل خطوط الفاتورة. أعد المحاولة.');});
+ return typographyPromise;
+}
+
 const vehicleNotice='قد تتبدل السيارة أو الكابتن عند الأمور العارضة أو الطارئة فقط.';
 function money(n){return Number(n).toFixed(3)+' K.D';}
 function displayDate(s){return /^\d{4}-\d{2}-\d{2}$/.test(s||'')?s.split('-').reverse().join('/'):s;}
 function displayTime(s){const m=/^(\d{2}):(\d{2})$/.exec(s||'');return m?String(Number(m[1])%12||12).padStart(2,'0')+':'+m[2]+' '+(Number(m[1])<12?'AM':'PM'):s;}
 function tripVehicle(d){const parts=s=>String(s||'').split('\n').map(t=>t.trim()).filter(Boolean);const v=parts(d.vehicle),q=parts(d.route);const ar=x=>x.filter(t=>/[\u0600-\u06ff]/.test(t)).join(' – '),en=x=>x.filter(t=>!/[\u0600-\u06ff]/.test(t)).join(' – ');return [[ar(v),ar(q)].filter(Boolean).join(' – '),[en(v),en(q)].filter(Boolean).join(' – ')].filter(Boolean).join('\n');}
-const commonFor=type=>type==='trip'?common.map(f=>f[0]==='vehicle'?['vehicle','السيارة / الخدمة (عربي / إنجليزي)','textarea',false,240]:f[0]==='issue'?['issue','تاريخ الحجز','date']:f[0]==='phone'?['phone','رقم العميل','tel',false,30]:f):type==='rental'?commonFor('subscription').map(f=>f[0]==='destination'?['destination','📍 نطاق التنقّل (عربي / إنجليزي)','textarea',false,400]:f):type==='subscription'?common.flatMap(f=>f[0]==='customer'?[['customer','اسم العميل / الجهة','text',false,100],['customerGender','لقب العميل (اختياري)','customer-gender']]:f[0]==='vehicle'?[[f[0],f[1],'textarea',f[3],f[4]]]:[f]):common;
+const commonFor=type=>type==='trip'?common.map(f=>f[0]==='vehicle'?['vehicle','السيارة / الخدمة (عربي / إنجليزي)','textarea',false,240]:f[0]==='issue'?['issue','تاريخ الحجز','date']:f[0]==='phone'?['phone','رقم العميل','tel',false,30]:f):type==='rental'?commonFor('subscription').map(f=>f[0]==='destination'?['destination','📍 نطاق التنقّل (عربي / إنجليزي)','textarea',false,400]:f):type==='subscription'?common.flatMap(f=>f[0]==='customer'?[['customer','اسم العميل / الجهة (عربي / إنجليزي)','textarea',false,260],['customerGender','لقب العميل (اختياري)','customer-gender']]:f[0]==='vehicle'?[[f[0],f[1],'textarea',f[3],f[4]]]:[f]):common;
 function validate(input){
  let d={...input};
  if(d.payment==='__other__')d.payment=fmt(d.paymentOther);
@@ -326,27 +353,68 @@ function drawPaymentSeal(c,x,y,status,scale=1){
  c.restore();
 }
 async function renderInvoice(d,link){
+ await invoiceTypography();
  const notice=cashNotice(d),noticeSpace=notice?100:0;
- const [title,en,bg,accent]=types[d.type];const sub=d.type==='subscription',rental=d.type==='rental',fullPage=sub||rental;
+ const [baseTitle,baseEn,bg,accent]=types[d.type];const title=d.serviceVariant==='courier'?'فاتورة تأجير سيارة مع سائق (خدمة البريد السريع)':baseTitle,en=d.serviceVariant==='courier'?'CHAUFFEURED CAR RENTAL INVOICE (EXPRESS COURIER)':baseEn;const sub=d.type==='subscription',rental=d.type==='rental',fullPage=sub||rental;
  const trip=d.type==='trip'||fullPage,textInk=rental?rentalPalette.text:'#24311f',bodyInk=rental?rentalPalette.value:'#16385F',secondaryInk='#243D30';const canvas=document.createElement('canvas');canvas.width=1000;canvas.height=2400;let c=canvas.getContext('2d');
  const font=(size,bold=false)=>{c.font=(bold?'bold ':'')+size+'px Arial, sans-serif';};
  function text(s,x,y,size,color,align='right',bold=false){font(size,bold);c.fillStyle=trip&&color==='#fff'?'#F8E8CC':color;c.textAlign=align;c.direction=align==='right'?'rtl':'ltr';if(trip&&color==='#fff'){c.save();c.strokeStyle='#F8E8CC';c.shadowColor='#55624c';c.shadowOffsetY=.35;c.shadowBlur=0;c.lineWidth=.85;c.lineJoin='round';c.strokeText(String(s),x,y);c.restore();}c.fillText(String(s),x,y);}
  function lines(s,max,size,bold=false){font(size,bold);let out=[];for(const paragraph of String(s).split('\n')){let line='';for(const word of paragraph.split(/\s+/)){const candidate=line?line+' '+word:word;if(c.measureText(candidate).width<=max){line=candidate;continue;}if(line)out.push(line);line='';let part='';for(const ch of word){if(c.measureText(part+ch).width>max){out.push(part);part=ch;}else part+=ch;}line=part;}if(line)out.push(line);}return out.length?out:['—'];}
+
+ function headingText(s,x,y,maxSize,color,align='center',maxWidth=220){
+  const ar=/\p{Script=Arabic}/u.test(s),family=ar?'GT Arabic, GT Heading, Arial, sans-serif':'GT Heading, Arial, sans-serif';
+  c.save();c.font='bold '+maxSize+'px '+family;
+  const size=Math.min(maxSize,maxWidth*maxSize/Math.max(1,c.measureText(s).width));
+  c.font='bold '+size+'px '+family;c.direction=ar?'rtl':'ltr';c.textAlign=align;c.textBaseline='alphabetic';
+  c.fillStyle=color;c.strokeStyle=color;c.lineWidth=.55;c.lineJoin='round';c.strokeText(s,x,y);c.fillText(s,x,y);c.restore();
+ }
+ function valueText(s,x,y,size,color,align='center',maxWidth=435){
+  s=String(s);if(!s.trim())return;
+  const rtl=/\p{Script=Arabic}/u.test(s), density=5;
+  const fontSize=size*(rtl?1.09:1.12);
+  const face='bold '+fontSize+'px '+(rtl?'GT Arabic, GT Mechanical, Arial, sans-serif':'GT Mechanical, Arial, sans-serif');
+  const mask=document.createElement('canvas');mask.width=Math.ceil((maxWidth+20)*density);mask.height=Math.ceil((fontSize*2+12)*density);
+  const mc=mask.getContext('2d');mc.scale(density,density);mc.font=face;mc.textAlign='left';mc.direction=rtl?'rtl':'ltr';mc.textBaseline='alphabetic';
+  const width=mc.measureText(s).width,factor=Math.min(1.13,maxWidth/Math.max(1,width)),baseline=fontSize*1.48+4,left=10+(maxWidth-width*factor)/2;
+  mc.save();mc.translate(left,0);mc.scale(factor,1);mc.fillStyle=color;mc.strokeStyle=color;mc.lineWidth=.32;mc.lineJoin='round';mc.strokeText(s,0,baseline);mc.fillText(s,0,baseline);
+  mc.globalCompositeOperation='destination-out';mc.fillStyle='#000';const notch=Math.max(1.25,Math.min(1.65,fontSize*.047));
+  if(rtl){
+   // Guard complete numeric runs, including Arabic-Indic digits. For mixed-direction
+   // strings, do not risk notching a numeric run whose visual order is ambiguous.
+   if(!/\p{N}/u.test(s)||!/\p{Script=Latin}/u.test(s)){
+    const protectedRuns=[...s.matchAll(/[\p{N}.,:/+–-]+/gu)].filter(m=>/\p{N}/u.test(m[0])).map(m=>[
+      width-mc.measureText(s.slice(0,m.index+m[0].length)).width-3,
+      width-mc.measureText(s.slice(0,m.index)).width+3
+    ]);
+    for(let px=1,i=0;px<width-1;px+=11.1,i++)if(!protectedRuns.some(([l,r])=>px<r&&px+8.5>l))mc.fillRect(px,baseline-fontSize*(i%3===0?.30:.23),8.5,notch);
+   }
+  }else{
+   let offset=0;for(const [i,ch] of [...s].entries()){
+    const w=mc.measureText(ch).width;if(/\p{L}/u.test(ch))mc.fillRect(offset+.5,baseline-fontSize*(i%3===0?.45:.37),Math.max(0,w-1),notch);offset+=w;
+   }
+  }
+  mc.restore();const w=mask.width/density,h=mask.height/density;
+  const target=align==='right'?x-maxWidth/2:align==='left'?x+maxWidth/2:x;
+  c.drawImage(mask,target-w/2,y-baseline,w,h);
+  // Release row-sized temporary surfaces immediately, important on mobile at 550 DPI.
+  mask.width=1;mask.height=1;
+ }
+
  const labels={number:['رقم الفاتورة','Invoice No.'],issue:['تاريخ الإصدار','Issue Date'],customer:['العميل','Customer'],phone:['رقم الهاتف','Phone'],pickup:['الانطلاق','Pickup'],destination:['الوجهة','Destination'],vehicle:['السيارة','Vehicle'],start:d.type==='trip'?['تاريخ الرحلة','Trip Date']:['تاريخ البداية','Start Date'],end:['تاريخ النهاية','End Date'],days:['أيام التوصيل','Service Days'],schedule:['مواعيد التوصيل','Schedule'],time:['وقت الانطلاق','Pickup Time'],passengers:['الركاب','Passengers'],children:['منهم أطفال','Children included'],bags:['الحقائب','Luggage'],route:['نوع الرحلة','Trip Details'],duration:['مدة التأجير','Duration'],coverage:['تفاصيل الباقة','Package Details'],paid:['المبلغ المدفوع','Paid Amount'],payment:['طريقة الدفع','Payment Method'],paymentDate:['تاريخ السداد','Payment Date'],notes:['ملاحظات','Notes']};
  if(trip){labels.issue=['تاريخ الحجز','Booking Date'];labels.phone=['رقم العميل','Client No.'];labels.start=['التاريخ والوقت','Date & Time'];labels.pickup=['نقطة الانطلاق','Pickup Point'];}
  const unit=unitFields(d.type,modeFor(d)),qty=quantityFor(d);const ids=fullPage?[]:['number','issue','customer','phone','start','time','pickup','destination','vehicle',...extra[d.type].map(x=>x[0]).filter(x=>!['start','time'].includes(x)),'quantity','unitPrice',...(d.status==='partial'?['paid']:[]),'payment','paymentDate','notes'];
  const printable={...d};if(unit){labels.quantity=[unit[1],unit[3]];labels.unitPrice=[unit[0],unit[2]];if(fmt(d.unitPrice))printable.unitPrice=money(d.unitPrice);if(fmt(qty))printable.quantity=qty;}
- if(!fullPage){const kids=Number(d.children)||0,adults=Number(d.passengers)-kids;if(fmt(d.children)&&fmt(d.passengers)){const ar=kids===1?'طفل':kids===2?'طفلين':kids+' أطفال';const en=kids===1?'1 child':kids+' children';printable.passengers='\u2066'+adults+' + '+ar+'\u2069 | \u2066'+adults+' + '+en+'\u2069';delete printable.children;}else if(fmt(d.children))labels.children=['عدد الأطفال','Children'];if(fmt(d.route))printable.vehicle=tripVehicle(d);if(d.status==='partial'&&fmt(d.paid))printable.paid=money(d.paid);
+ if(!fullPage){if(fmt(d.children))labels.children=['عدد الأطفال','Children'];if(fmt(d.route))printable.vehicle=tripVehicle(d);if(d.status==='partial'&&fmt(d.paid))printable.paid=money(d.paid);
  printable.start=[fmt(d.start)?displayDate(d.start):'',fmt(d.time)?displayTime(d.time):''].filter(Boolean).join('  |  ');}
  const labelRows=ids.filter(id=>!['time','route'].includes(id)&&fmt(printable[id])&&!(id==='paymentDate'&&d.status==='unpaid')).map(id=>[id,...labels[id],id==='start'?printable.start:['issue','end','paymentDate'].includes(id)?displayDate(d[id]):printable[id]]);
- const rowTop=trip?175:300,bodySize=trip?29:25,bodyWidth=trip?550:455,lineStep=trip?34:34;const rowInfo=labelRows.map(([id,label,en,value])=>({id,label,en,value:lines(String(value),bodyWidth,bodySize,true)}));const baseRowHeight=r=>trip?Math.max(44,r.value.length*lineStep+12):Math.max(58,r.value.length*34+22);
+ const rowTop=trip?175:300,bodySize=trip?28:25,bodyWidth=trip?435:435,lineStep=trip?34:34;const rowInfo=labelRows.map(([id,label,en,value])=>({id,label,en,value:lines(String(value),bodyWidth,bodySize,true)}));const baseRowHeight=r=>trip?Math.max(44,r.value.length*lineStep+12):Math.max(58,r.value.length*34+22);
  const a4Height=1414.5,baseSum=rowInfo.reduce((s,r)=>s+baseRowHeight(r),0),naturalHeight=rowTop+baseSum+(trip?568:860)+noticeSpace;
  // Fill the A4 sheet naturally: extra height is distributed through the rows, not blank outer bands.
  const rowExtra=trip?Math.max(0,a4Height-naturalHeight)/Math.max(1,rowInfo.length):0;
  const rowHeight=r=>baseRowHeight(r)+rowExtra;
  const sum=rowInfo.reduce((s,r)=>s+rowHeight(r),0),height=fullPage?1414.5+noticeSpace:trip?Math.max(a4Height,rowTop+sum+568+noticeSpace):rowTop+sum+860+noticeSpace;
  // Render directly onto one full-quality A4 canvas. This avoids allocating two
- // 400-DPI page-sized surfaces on mobile, even if long details need scaling.
+ // 550-DPI page-sized surfaces on mobile, even if long details need scaling.
  const pageScale=trip?Math.min(A4_WIDTH/1000,A4_HEIGHT/height):RENDER_SCALE;
  const pageX=trip?(A4_WIDTH-1000*pageScale)/2:0;
  const pageY=trip?(A4_HEIGHT-height*pageScale)/2:0;
@@ -406,8 +474,9 @@ async function renderInvoice(d,link){
   const rows=[];
   function add(id,ar,en,value=d[id]){
    if(!fmt(value))return;
-   const values=lines(value,466,25,true);
-   rows.push({id,ar,en,values,h:values.length*30+14});
+   const wide=d.serviceVariant==='courier'&&['customer','pickup','notes'].includes(id);
+   const values=lines(value,wide?886:435,25,true);
+   rows.push({id,ar,en,values,wide,h:values.length*30+(wide?44:14)});
   }
   add('number','رقم الفاتورة','Invoice No.');
   add('issue','تاريخ الإصدار','Issue Date',displayDate(d.issue));
@@ -422,18 +491,18 @@ async function renderInvoice(d,link){
    if(unit)add('quantity',unit[1],unit[3],qty);
   }
   if(unit&&fmt(d.unitPrice))add('unitPrice',unit[0],unit[2],money(d.unitPrice));
-  add('pickup','نقطة الانطلاق','Pickup Point');
+  add('pickup',d.serviceVariant==='courier'?'نقطة الاستلام':'نقطة الانطلاق',d.serviceVariant==='courier'?'Pickup Location':'Pickup Point');
   add('destination','نطاق التنقّل','Service Area');
-  add('vehicle','السيارة','Vehicle');
+  add('vehicle',d.serviceVariant==='courier'?'نوع الخدمة':'السيارة',d.serviceVariant==='courier'?'Service Type':'Vehicle');
   add('coverage','تفاصيل الباقة','Package Details');
-  add('notes','ملاحظات','Notes');
+  add('notes',d.serviceVariant==='courier'?'تفاصيل التوزيع':'ملاحظات','Notes');
   if(d.status==='partial'&&fmt(d.paid))add('paid','المبلغ المدفوع','Paid Amount',money(d.paid));
   add('payment','طريقة الدفع','Payment Method');
   if(d.status!=='unpaid')add('paymentDate','تاريخ السداد','Payment Date',displayDate(d.paymentDate));
   const top=196,bottom=849,space=bottom-top;
   const used=rows.reduce((sum,r)=>sum+r.h,0);
   const scale=Math.min(1,space/used);
-  if(scale<.70)throw Error('التفاصيل أطول من صفحة A4 واحدة. اختصر النصوص ثم أعد المعاينة.');
+  if(scale<.58)throw Error('التفاصيل أطول من صفحة A4 واحدة. اختصر النصوص ثم أعد المعاينة.');
   const extra=Math.max(0,space-used)/rows.length;
   const fit=(v,max,size)=>{font(size,true);return Math.min(size,max*size/Math.max(1,c.measureText(v).width));};
   const gold=rentalPalette.gold;
@@ -453,30 +522,31 @@ async function renderInvoice(d,link){
      [185,daily?'آخر يوم':'النهاية',daily?'Last day':'End',displayDate(schedule.end),displayTime(schedule.endTime)]
     ];
     for(const [x,ar,eng,value,time] of cells){
-     text(ar,x,mid-32,24,accent,'center',true);
-     text(eng,x,mid-9,18,rentalPalette.secondary,'center',true);
+     headingText(ar,x,mid-33,31,accent,'center',285);
+     headingText(eng,x,mid-7,23,accent,'center',285);
      if(x===500){
       const n=schedule.count;
       const unit=daily?(n===1?'يوم واحد':n===2?'يومان':n<=10?n+' أيام':n+' يومًا'):(n===1?'ساعة واحدة':n===2?'ساعتان':Number.isInteger(n)&&n>2&&n<=10?n+' ساعات':n+' ساعة');
       const duration=value+' '+(daily?(n===1?'day':'days'):(n===1?'hour':'hours'));
-      text(routeTimeText(unit),x,mid+21,fit(unit,283,27),accent,'center',true);
-      text(duration,x,mid+48,fit(duration,283,22),bodyInk,'center',true);
+      valueText(duration,x,mid+35,27,bodyInk,'center',283);
      }else{
-      text(value,x,mid+(time?21:34),26,bodyInk,'center',true);
-      if(time){rowIcon('time',x-71,mid+40);text(time,x+9,mid+48,22,bodyInk,'center',true);}
+      valueText(value,x,mid+(time?21:34),26,bodyInk,'center',283);
+      if(time){rowIcon('time',x-86,mid+40);valueText(time,x+9,mid+48,22,bodyInk,'center',260);}
      }
     }
    }else{
     c.fillStyle=i%2?rentalPalette.rowLight:rentalPalette.rowDeep;c.fillRect(28,pos,944,h-1);
     markPanel(28,pos,944,h-1);
     c.fillStyle=rentalPalette.rule;c.fillRect(28,pos+h-1,944,1);
-    rowIcon(r.id,950,mid);
-    text(r.ar,929,mid+8,fit(r.ar,187,25),accent,'right',true);
-    text(r.en,47,mid+8,fit(r.en,205,23),accent,'left',true);
-    r.values.forEach((v,j)=>{
-     c.direction=/[\u0600-\u06ff]/.test(v)?'rtl':'ltr';c.fillStyle=bodyInk;c.textAlign='center';font(25,true);
-     c.fillText(v,500,mid+8+(j-(r.values.length-1)/2)*30,466);
-    });
+    if(r.wide){
+     rowIcon(r.id,950,pos+19);headingText(r.ar,929,pos+29,30,'#0A2D3D','right',380);headingText(r.en,47,pos+29,29,'#0A2D3D','left',364);
+     r.values.forEach((v,j)=>valueText(v,500,pos+56+j*30,25,bodyInk,'center',886));
+    }else{
+     rowIcon(r.id,950,mid);
+     headingText(r.ar,929,mid+10,32,'#0A2D3D','right',207);
+     headingText(r.en,47,mid+10,31,'#0A2D3D','left',219);
+     r.values.forEach((v,j)=>valueText(v,500,mid+8+(j-(r.values.length-1)/2)*30,25,bodyInk,'center',435));
+    }
    }
    pos+=h;
   }
@@ -492,8 +562,8 @@ async function renderInvoice(d,link){
   const rows=[];
   function add(id,ar,en,v=d[id]){
    if(!fmt(v))return;
-   const values=fmt(v)?lines(v,470,25,true):[];
-   const notice=id==='vehicle'?lines(vehicleNotice,470,20,true):[];
+   const values=fmt(v)?lines(v,435,25,true):[];
+   const notice=id==='vehicle'&&!d.legacyNoPolicy?lines(vehicleNotice,470,20,true):[];
    rows.push({id,ar,en,values,notice,h:values.length*29+notice.length*25+(notice.length?5:0)+11});
   }
   add('number','رقم الفاتورة','Invoice No.');
@@ -525,31 +595,31 @@ async function renderInvoice(d,link){
    if(r.id==='route'){
     c.fillStyle=subscriptionPalette.route;c.beginPath();c.roundRect(30,pos+3,940,h-6,11);c.fill();c.stroke();
     markPanel(30,pos+3,940,h-6,false,11);
-    text('مسار الاشتراك',951,pos+29,25,accent,'right',true);
-    text('Subscription Route',48,pos+29,24,accent,'left',true);
-    dayLines.forEach((v,j)=>text(v,500,pos+53+j*28,23,bodyInk,'center',true));
+    headingText('مسار الاشتراك',951,pos+29,30,accent,'right',240);
+    headingText('Subscription Route',48,pos+29,29,accent,'left',272);
+    dayLines.forEach((v,j)=>valueText(v,500,pos+53+j*28,23,bodyInk,'center',890));
     let sy=pos+routeHeader+pad/2;
     route.forEach(({ar,en,times,id,h},k)=>{
      if(k){c.strokeStyle=subscriptionPalette.rule;c.beginPath();c.moveTo(49,sy);c.lineTo(950,sy);c.stroke();}
      if(ar.length||en.length)rowIcon(id||'destination',950,sy+18);
-     ar.forEach((v,j)=>text(v,929,sy+25+j*28,23,bodyInk,'right',true));
-     en.forEach((v,j)=>text(v,50,sy+25+j*28,23,bodyInk,'left',true));
-     if(times.length){rowIcon('time',365,sy+18);times.forEach((v,j)=>text(routeTimeText(v),505,sy+25+j*28,22,bodyInk,'center',true));}
+     ar.forEach((v,j)=>valueText(v,929,sy+25+j*28,23,bodyInk,'right',297));
+     en.forEach((v,j)=>valueText(v,50,sy+25+j*28,23,bodyInk,'left',297));
+     if(times.length){rowIcon('time',365,sy+18);times.forEach((v,j)=>valueText(routeTimeText(v),505,sy+25+j*28,22,bodyInk,'center',245));}
      sy+=h;
     });
    }else{
     const base=pos+h/2+8;
     rowIcon(r.id,954,base-8);
-    font(26,true);text(r.ar,934,base,Math.min(26,26*190/c.measureText(r.ar).width),'#32483f','right',true);
-    font(25,true);text(r.en,36,base,Math.min(25,25*216/c.measureText(r.en).width),'#32483f','left',true);
-    r.values.forEach((v,j)=>{font(25,true);c.direction=/[\u0600-\u06ff]/.test(v)?'rtl':'ltr';c.textAlign='center';c.fillStyle=bodyInk;c.fillText(v,500,pos+pad/2+28+j*29,470)});
+    headingText(r.ar,934,base,32,accent,'right',210);
+    headingText(r.en,36,base,31,accent,'left',235);
+    r.values.forEach((v,j)=>{font(25,true);c.direction=/[\u0600-\u06ff]/.test(v)?'rtl':'ltr';c.textAlign='center';c.fillStyle=bodyInk;valueText(v,500,pos+pad/2+28+j*29,25,bodyInk,'center',435)});
     r.notice.forEach((v,j)=>text(v,500,pos+pad/2+28+r.values.length*29+j*25,20,'#87501d','center',true));
    }
    pos+=h;
   }
   c.restore();y=bottom;
  }else{
-for(const [i,row] of rowInfo.entries()){const h=rowHeight(row);if(!trip&&d.type!=='subscription'){c.fillStyle=i%2?'#fffdf7':'#fdfaf0';c.fillRect(48,y,904,h-4);}c.strokeStyle='#c9c4aa';c.lineWidth=1;c.beginPath();c.moveTo(48,y+h-2);c.lineTo(952,y+h-2);c.stroke();const rowPad=trip?rowExtra/2:0;const rowInk=trip?'#243D30':null;rowIcon(row.id,938,y+(trip?23:26)+rowPad);if(trip){font(bodySize,true);const widest=Math.max(...row.value.map(v=>Math.min(bodyWidth,c.measureText(v).width)));const leftSpace=500-widest/2-55-17,rightSpace=921-500-widest/2-17;const fitLabel=(label,maxSize,space)=>{font(maxSize,true);return Math.min(maxSize,Math.floor(maxSize*space/Math.max(1,c.measureText(label).width)));};text(row.label,921,y+31+rowPad,fitLabel(row.label,29,rightSpace),rowInk,'right',true);text(row.en,55,y+31+rowPad,fitLabel(row.en,27,leftSpace),rowInk,'left',true);}else{text(row.label,921,y+35+rowPad,22,textInk,'right',true);text(row.en,72,y+35+rowPad,20,secondaryInk,'left',true);}row.value.forEach((v,j)=>{font(bodySize,true);c.fillStyle=bodyInk;c.textAlign='center';c.direction=/[\u0600-\u06ff]/.test(v)?'rtl':'ltr';c.fillText(v,500,y+(trip?31:34)+rowPad+j*lineStep,bodyWidth);});y+=h;}
+for(const [i,row] of rowInfo.entries()){const h=rowHeight(row);if(!trip&&d.type!=='subscription'){c.fillStyle=i%2?'#fffdf7':'#fdfaf0';c.fillRect(48,y,904,h-4);}c.strokeStyle='#c9c4aa';c.lineWidth=1;c.beginPath();c.moveTo(48,y+h-2);c.lineTo(952,y+h-2);c.stroke();const rowPad=trip?rowExtra/2:0;const rowInk=trip?'#243D30':null;rowIcon(row.id,938,y+(trip?23:26)+rowPad);if(trip){headingText(row.label,921,y+31+rowPad,32,rowInk,'right',205);headingText(row.en,55,y+31+rowPad,31,rowInk,'left',218);}else{text(row.label,921,y+35+rowPad,22,textInk,'right',true);text(row.en,72,y+35+rowPad,20,secondaryInk,'left',true);}row.value.forEach((v,j)=>{font(bodySize,true);c.fillStyle=bodyInk;c.textAlign='center';c.direction=/[\u0600-\u06ff]/.test(v)?'rtl':'ltr';valueText(v,500,y+(trip?31:34)+rowPad+j*lineStep,bodySize,bodyInk,'center',bodyWidth);});y+=h;}
  }
  const stampY=y+210; y+=trip?6:420;
  // Integrated payment panel, with a soft transition into the bronze seal.
@@ -565,10 +635,10 @@ for(const [i,row] of rowInfo.entries()){const h=rowHeight(row);if(!trip&&d.type!
  if(rental){
   const amount=money(d.amount);font(48,true);
   const amountSize=Math.min(48,320*48/c.measureText(amount).width);
-  text('قيمة التأجير',945,y+(d.status?33:60),25,'#F8E4BC','right',true);
-  text('Rental Fee',48,y+60,24,'#F8E4BC','left',true);
-  text(amount,407,y+(d.status==='partial'?54:66),amountSize,'#F8E4BC','center',true);
- }else if(sub){text('قيمة الاشتراك',945,y+(d.status?33:57),23,'#F1D8AA','right',true);text('Subscription Fee',45,y+57,20,'#F1D8AA','left',true);text(money(d.amount),415,y+64,Math.min(46,320*46/c.measureText(money(d.amount)).width*20/46),'#F1D8AA','center',true);}else if(trip){text('المبلغ الإجمالي',930,y+(d.status?33:57),23,'#F1D8AA','right',true);text('Total Amount',70,y+57,22,'#F1D8AA','left',true);font(46,true);text(money(d.amount),420,y+64,Math.min(46,320*46/c.measureText(money(d.amount)).width),'#F1D8AA','center',true);}
+  headingText(d.serviceVariant==='courier'?'قيمة الخدمة':'قيمة التأجير',945,y+(d.status?33:60),30,'#F8E4BC','right',185);
+  headingText(d.serviceVariant==='courier'?'Service Fee':'Rental Fee',48,y+60,28,'#F8E4BC','left',192);
+  valueText(amount,407,y+(d.status==='partial'?54:66),amountSize,'#F8E4BC','center',320);
+ }else if(sub){headingText('قيمة الاشتراك',945,y+(d.status?33:57),28,'#F1D8AA','right',168);headingText('Subscription Fee',45,y+57,27,'#F1D8AA','left',174);valueText(money(d.amount),415,y+64,46,'#F1D8AA','center',298);}else if(trip){headingText('المبلغ الإجمالي',930,y+(d.status?33:57),28,'#F1D8AA','right',164);headingText('Total Amount',70,y+57,27,'#F1D8AA','left',170);valueText(money(d.amount),420,y+64,46,'#F1D8AA','center',298);}
  else{text('المبلغ الإجمالي',710,y+38,25,'#fff');text('Total Amount',75,y+38,22,'#fff','left',true);text(money(d.amount),393,y+89,46,'#fff','center',true);}}if(d.status==='partial'&&fmt(d.amount)&&fmt(d.paid)){text('Remaining: '+money(d.amount-d.paid)+'  |  '+String.fromCharCode(8295)+'المتبقي'+String.fromCharCode(8297),rental?407:393,y+(trip?94:126),rental?19:21,trip?'#F1D8AA':'#fff','center',true);}
  if(['paid','partial','unpaid'].includes(d.status)){
   // Confine the luminous halo to the payment panel: it cannot mask a data row or cash notice.
@@ -592,7 +662,7 @@ for(const [i,row] of rowInfo.entries()){const h=rowHeight(row);if(!trip&&d.type!
  c.fillStyle='#f8eed9';c.strokeStyle='#af9367';c.lineWidth=1.4;c.beginPath();c.roundRect(28,y+116,944,124,10);c.fill();c.stroke();
  markPanel(28,y+116,944,124,false,10);
  text('سياسة الاشتراك',945,y+143,23,'#68451c','right',true);
- const policy='نظرًا لالتزامنا بتخصيص السيارة وحجز مواعيدها للعميل طوال مدة الاشتراك، تُسدَّد قيمة الاشتراك كاملة دون استرداد أو ترحيل عند عدم استخدامه للخدمة، ويُعَدُّ سداد الفاتورة موافقة من العميل على سياسة الاشتراك.';
+ const policy=d.legacyNoPolicy?'إعادة تنسيق للفاتورة الأصلية؛ تظل شروط الاشتراك المتفق عليها عند الحجز دون تغيير.':'نظرًا لالتزامنا بتخصيص السيارة وحجز مواعيدها للعميل طوال مدة الاشتراك، تُسدَّد قيمة الاشتراك كاملة دون استرداد أو ترحيل عند عدم استخدامه للخدمة، ويُعَدُّ سداد الفاتورة موافقة من العميل على سياسة الاشتراك.';
  lines(policy,906,20,true).forEach((v,i)=>text(v,500,y+171+i*27,20,'#493b28','center',true));
  y+=132;c.translate(0,(y+120)*.17);c.scale(1,.83);
  }
@@ -867,13 +937,13 @@ function mount(admin){
   finally{draftsLoading=false;if(preview.hidden)refresh.disabled=false;}
  }
  type.addEventListener('change',()=>{draftId=null;$('gen-drafts').value='';fields();say('');});$('gen-refresh').addEventListener('click',()=>loadDrafts(true));$('gen-drafts').addEventListener('change',()=>{const d=drafts.find(x=>x.id===$('gen-drafts').value);if(!d){draftId=null;fields();return;}draftId=d.id;if(types[d.payload?.type])type.value=d.payload.type;if(admin.activeWorkspace==='drafts')admin.openWorkspace('create');fields(d.payload);$('gen-draft-section').open=false;say('راجع المسودة وأكمل البيانات الناقصة.');});
- form.addEventListener('submit',async e=>{e.preventDefault();if(busy)return;busy=true;try{const number=await ensureNumber();const d=validate({type:type.value,...Object.fromEntries(new FormData(form)),number,amountManual:!autoAmount});const token=admin.generateSecureToken(),code=admin.generateShortCode();const link=admin.buildCustomerLink({secure_token:token,short_code:code});const canvas=await renderInvoice(d,link);const file=pdfFromCanvas(canvas,d.number);pending={d,token,code,link,file,draftId};$('gen-canvas').replaceChildren(canvas);form.hidden=true;type.disabled=true;$('gen-drafts').disabled=true;$('gen-refresh').disabled=true;preview.hidden=false;say('مسودة للمعاينة فقط؛ الرابط لن يعمل قبل الاعتماد.');preview.scrollIntoView({behavior:'smooth',block:'start'});}catch(err){say(err.message||'تعذّرت المعاينة.');msg.scrollIntoView({block:'nearest'});}finally{busy=false;}});
+ form.addEventListener('submit',async e=>{e.preventDefault();if(busy)return;busy=true;try{const number=await ensureNumber();const d=validate(requireBilingual({type:type.value,...Object.fromEntries(new FormData(form)),number,amountManual:!autoAmount}));const token=admin.generateSecureToken(),code=admin.generateShortCode();const link=admin.buildCustomerLink({secure_token:token,short_code:code});const canvas=await renderInvoice(d,link);const file=pdfFromCanvas(canvas,d.number);pending={d,token,code,link,file,draftId};$('gen-canvas').replaceChildren(canvas);form.hidden=true;type.disabled=true;$('gen-drafts').disabled=true;$('gen-refresh').disabled=true;preview.hidden=false;say('مسودة للمعاينة فقط؛ الرابط لن يعمل قبل الاعتماد.');preview.scrollIntoView({behavior:'smooth',block:'start'});}catch(err){say(err.message||'تعذّرت المعاينة.');msg.scrollIntoView({block:'nearest'});}finally{busy=false;}});
  $('gen-edit').addEventListener('click',()=>{if(!busy){resetPreview();say('');}});
  $('gen-approve').addEventListener('click',async()=>{if(!pending||busy)return;busy=true;const btn=$('gen-approve');btn.disabled=true;$('gen-edit').disabled=true;let path='';let stored=false,inserted=false;const p=pending;try{
  const {data:session,error:sessionError}=await admin.supabase.auth.getUser();if(sessionError||!admin.isAuthorized(session?.user))throw Error('أعد تسجيل الدخول.');
  await admin.assertPdf(p.file);path=admin.createUuid()+'.pdf';const {error:up}=await admin.supabase.storage.from('invoices').upload(path,p.file,{contentType:'application/pdf',cacheControl:'3600',upsert:false});if(up)throw up;stored=true;
  const {error:db}=await admin.supabase.from('invoices').insert({customer_name:fmt(p.d.customer)||fmt(p.d.phone)||'بدون اسم',customer_email:null,invoice_number:p.d.number,file_path:path,file_size:p.file.size,notes:'قالب '+p.d.type,secure_token:p.token,short_code:p.code,is_enabled:true});if(db)throw db;inserted=true;
- let draftWarning='';if(p.draftId){const {error}=await admin.supabase.from('invoice_drafts').update({issued_at:new Date().toISOString()}).eq('id',p.draftId);if(error)draftWarning=' (تعذّر تحديث المسودة؛ الفاتورة محفوظة).';}
+ let draftWarning='';const issued={payload:p.d,issued_at:new Date().toISOString()};const {error:sourceError}=p.draftId?await admin.supabase.from('invoice_drafts').update(issued).eq('id',p.draftId):await admin.supabase.from('invoice_drafts').insert(issued);if(sourceError)draftWarning=' (تعذّر حفظ بيانات إعادة التنسيق؛ الفاتورة محفوظة).';
  draftId=null;reservedNumber='';fields();say('تم إصدار الفاتورة بنجاح'+draftWarning);await admin.loadInvoices();admin.showLinkModal(p.d.number,p.link);await loadDrafts();
  }catch(err){if(stored&&!inserted)await admin.supabase.storage.from('invoices').remove([path]);if(String(err.message||'').includes('GT_NUMBER_STALE')){
  reservedNumber='';resetPreview();$('gen-number').value='';say('حُجز رقم أحدث بسبب إصدار آخر. راجع الفاتورة مرة أخرى قبل اعتمادها.');requestNumber();
@@ -881,5 +951,5 @@ function mount(admin){
  root.addEventListener('generator-activate',requestNumber);
  fields();loadDrafts();
 }
-window.GreenTopInvoiceGenerator=Object.freeze({mount,validate,qrMatrix,renderInvoice,pdfFromCanvas,rentalSchedule,calculatedTotal,invoiceFields,invoiceFormSteps,cashNotice,isCash,clockValue,field,drawPaymentSeal,paymentSealPalettes,rentalPalette});
+window.GreenTopInvoiceGenerator=Object.freeze({mount,validate,requireBilingual,qrMatrix,renderInvoice,pdfFromCanvas,rentalSchedule,calculatedTotal,invoiceFields,invoiceFormSteps,cashNotice,isCash,clockValue,field,drawPaymentSeal,paymentSealPalettes,rentalPalette});
 })();
