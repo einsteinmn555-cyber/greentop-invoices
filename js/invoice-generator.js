@@ -356,6 +356,8 @@ function drawPaymentSeal(c,x,y,status,scale=1){
 async function renderInvoice(d,link){
  await invoiceTypography();
  const notice=cashNotice(d),noticeSpace=notice?100:0;
+ const thinData=d.serviceVariant==='courier'&&d.thinData===true;
+ const discountBreakdown=d.serviceVariant==='courier'&&d.discountBreakdown&&d.status!=='partial'?d.discountBreakdown:null;
  const [baseTitle,baseEn,bg,accent]=types[d.type];const title=d.serviceVariant==='courier'?'فاتورة تأجير سيارة مع سائق (خدمة البريد السريع)':baseTitle,en=d.serviceVariant==='courier'?'CHAUFFEURED CAR RENTAL INVOICE (EXPRESS COURIER)':baseEn;const sub=d.type==='subscription',rental=d.type==='rental',fullPage=sub||rental;
  const trip=d.type==='trip'||fullPage,textInk=rental?rentalPalette.text:'#24311f',bodyInk=rental?rentalPalette.value:'#16385F',secondaryInk='#243D30';const canvas=document.createElement('canvas');canvas.width=1000;canvas.height=2400;let c=canvas.getContext('2d');
  const font=(size,bold=false)=>{c.font=(bold?'bold ':'')+size+'px Arial, sans-serif';};
@@ -377,8 +379,10 @@ async function renderInvoice(d,link){
   const mask=document.createElement('canvas');mask.width=Math.ceil((maxWidth+20)*density);mask.height=Math.ceil((fontSize*2+12)*density);
   const mc=mask.getContext('2d');mc.scale(density,density);mc.font=face;mc.textAlign='left';mc.direction=rtl?'rtl':'ltr';mc.textBaseline='alphabetic';
   const width=mc.measureText(s).width,factor=Math.min(1.13,maxWidth/Math.max(1,width)),baseline=fontSize*1.48+4,left=10+(maxWidth-width*factor)/2;
-  mc.save();mc.translate(left,0);mc.scale(factor,1);mc.fillStyle=color;mc.strokeStyle=color;mc.lineWidth=.32;mc.lineJoin='round';mc.strokeText(s,0,baseline);mc.fillText(s,0,baseline);
-  mc.globalCompositeOperation='destination-out';mc.fillStyle='#000';const notch=Math.max(1.25,Math.min(1.65,fontSize*.047));
+  mc.save();mc.translate(left,0);mc.scale(factor,1);mc.fillStyle=color;mc.strokeStyle=color;mc.lineWidth=.32;mc.lineJoin='round';if(!thinData)mc.strokeText(s,0,baseline);mc.fillText(s,0,baseline);
+  mc.globalCompositeOperation='destination-out';mc.fillStyle='#000';
+  if(thinData){mc.lineWidth=.78;mc.strokeStyle='#000';mc.strokeText(s,0,baseline);}
+  const notch=thinData?Math.max(.9,Math.min(1.25,fontSize*.04)):Math.max(1.25,Math.min(1.65,fontSize*.047));
   if(rtl){
    // Guard complete numeric runs, including Arabic-Indic digits. For mixed-direction
    // strings, do not risk notching a numeric run whose visual order is ambiguous.
@@ -645,9 +649,17 @@ for(const [i,row] of rowInfo.entries()){const h=rowHeight(row);if(!trip&&d.type!
   const amountSize=Math.min(48,320*48/c.measureText(amount).width);
   headingText(d.serviceVariant==='courier'?'قيمة الخدمة':'قيمة التأجير',945,y+(d.status?33:60),30,'#F8E4BC','right',185);
   headingText(d.serviceVariant==='courier'?'Service Fee':'Rental Fee',48,y+60,28,'#F8E4BC','left',192);
-  valueText(amount,407,y+(d.status==='partial'?54:66),amountSize,'#F8E4BC','center',320);
- }else if(sub){headingText('قيمة الاشتراك',945,y+(d.status?33:57),28,'#F1D8AA','right',168);headingText('Subscription Fee',45,y+57,27,'#F1D8AA','left',174);valueText(money(d.amount),415,y+64,46,'#F1D8AA','center',298);}else if(trip){headingText('المبلغ الإجمالي',930,y+(d.status?33:57),28,'#F1D8AA','right',164);headingText('Total Amount',70,y+57,27,'#F1D8AA','left',170);valueText(money(d.amount),420,y+64,46,'#F1D8AA','center',298);}
- else{text('المبلغ الإجمالي',710,y+38,25,'#fff');text('Total Amount',75,y+38,22,'#fff','left',true);text(money(d.amount),393,y+89,46,'#fff','center',true);}}if(d.status==='partial'&&fmt(d.amount)&&fmt(d.paid)){text('Remaining: '+money(d.amount-d.paid)+'  |  '+String.fromCharCode(8295)+'المتبقي'+String.fromCharCode(8297),rental?407:393,y+(trip?94:126),rental?19:21,trip?'#F1D8AA':'#fff','center',true);}
+  valueText(amount,407,y+(discountBreakdown?39:d.status==='partial'?47:59),discountBreakdown?Math.min(amountSize,43):amountSize,'#F8E4BC','center',320);
+ }else if(sub){headingText('قيمة الاشتراك',945,y+(d.status?33:57),28,'#F1D8AA','right',168);headingText('Subscription Fee',45,y+57,27,'#F1D8AA','left',174);valueText(money(d.amount),415,y+(d.status==='partial'?47:58),46,'#F1D8AA','center',298);}else if(trip){headingText('المبلغ الإجمالي',930,y+(d.status?33:57),28,'#F1D8AA','right',164);headingText('Total Amount',70,y+57,27,'#F1D8AA','left',170);valueText(money(d.amount),420,y+(d.status==='partial'?47:58),46,'#F1D8AA','center',298);}
+ else{text('المبلغ الإجمالي',710,y+38,25,'#fff');text('Total Amount',75,y+38,22,'#fff','left',true);text(money(d.amount),393,y+79,46,'#fff','center',true);}
+ const amountX=rental?407:sub?415:420,discountInk=rental?'#F8E4BC':'#F1D8AA';
+ headingText('بعد الخصم / After discount',amountX,y+(discountBreakdown?57:d.status==='partial'?70:84),19,discountInk,'center',295);
+ if(discountBreakdown){
+  const run=n=>'\u2066'+String(n)+'%\u2069';
+  headingText('(خصم '+run(discountBreakdown.orderPercent)+' لعدد الطلبات + خصم عرض نهاية العام '+run(discountBreakdown.yearEndPercent)+')',amountX,y+78,17,discountInk,'center',460);
+  headingText('إجمالي الخصم '+run(discountBreakdown.totalPercent),amountX,y+97,17,discountInk,'center',300);
+ }
+ }if(d.status==='partial'&&fmt(d.amount)&&fmt(d.paid)){text('Remaining: '+money(d.amount-d.paid)+'  |  '+String.fromCharCode(8295)+'المتبقي'+String.fromCharCode(8297),rental?407:393,y+(trip?94:126),rental?19:21,trip?'#F1D8AA':'#fff','center',true);}
  if(['paid','partial','unpaid'].includes(d.status)){
   // Confine the luminous halo to the payment panel: it cannot mask a data row or cash notice.
   c.save();c.beginPath();c.roundRect(fullPage?28:48,y,fullPage?944:904,trip?106:146,9);c.clip();

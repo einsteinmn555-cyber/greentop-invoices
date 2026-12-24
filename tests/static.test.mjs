@@ -810,3 +810,12 @@ test('approved honey-gold cells are restricted to the trip template', async () =
   assert.match(source, /d\.type==='trip'\?'#B99A61':'#c9c4aa'/)
   assert.match(source, /trip:\['فاتورة رحلة \/ مشوار','TRIP INVOICE','#fbf2e4','#174731'\]/)
 })
+
+test('all templates identify net total and optional discount breakdown stays scoped to courier', async () => {
+  const source = await read('js/invoice-generator.js')
+  assert.match(source, /headingText\('بعد الخصم \/ After discount'/)
+  assert.match(source, /const thinData=d\.serviceVariant==='courier'&&d\.thinData===true/)
+  assert.match(source, /const discountBreakdown=d\.serviceVariant==='courier'/)
+  assert.match(source, /لعدد الطلبات \+ خصم عرض نهاية العام/)
+  assert.match(source, /إجمالي الخصم/)
+})
