@@ -85,7 +85,7 @@ function invoiceFields(type,kind){
  const pricing=unit?[[type==='rental'&&kind==='hourly'?'duration':'quantity',unit[1],'number'],['unitPrice',unit[0],'number']]:[];
  return [...choice,...commonFor(type),...(type==='rental'?rentalFields(kind):extra[type]),...pricing,...end];
 }
-const end=[['baseAmount','سعر الخدمة قبل الخصم (د.ك)','number'],['discountEnabled','هل يوجد خصم؟','discount-enabled'],['discountKind','طريقة احتساب الخصم','discount-kind'],['discountValue','قيمة الخصم','number'],['amount','المبلغ الإجمالي (د.ك)','number'],['status','حالة السداد','select'],['paid','المبلغ المدفوع (د.ك)','number'],['payment','طريقة الدفع','payment-method',false,80],['paymentDate','تاريخ السداد','date'],['notes','📝 ملاحظات تظهر للعميل (عربي / إنجليزي)','textarea',false,1200]];
+const end=[['baseAmount','سعر الخدمة قبل الخصم (د.ك)','number'],['discountEnabled','هل يوجد خصم؟','discount-enabled'],['discountKind','طريقة احتساب الخصم','discount-kind'],['discountValue','قيمة الخصم','number'],['amount','المبلغ الإجمالي (د.ك)','number'],['status','حالة السداد','select'],['paid','المبلغ المدفوع (د.ك)','number'],['payment','طريقة الدفع','payment-method',false,80],['paymentDate','تاريخ السداد','date'],['notes','📝 ملاحظات تظهر للعميل (عربي أو إنجليزي)','textarea',false,1200]];
 const statuses={unpaid:'غير مدفوعة',paid:'مدفوعة بالكامل',partial:'مدفوعة جزئيًا'};
 const paymentMethods=Object.freeze(['نقدًا / Cash','رابط دفع / Payment Link','تحويل بنكي / Bank Transfer','بطاقة / Card']);
 const cashGreeting='عميلنا العزيز، أهلًا بك في جرين توب روتانا 💐';
@@ -143,20 +143,22 @@ function routeTimeText(v){
 }
 
 const arabicScript=/\p{Script=Arabic}/u,latinScript=/\p{Script=Latin}/u;
-const bilingualFields=['customer','pickup','destination','vehicle','days','coverage','notes','payment'];
+const bilingualFields=['customer','pickup','destination','vehicle','days','coverage','payment'];
 function bilingualValue(value){const v=fmt(value);return !v||!/[\p{L}]/u.test(v)||arabicScript.test(v)&&latinScript.test(v);}
-function requireBilingual(input){
- const d={...input};
+// Language completeness is guidance, never a barrier to preview or approval.
+function bilingualWarnings(input){
+ const d=input,missing=[];
+ const labels={customer:'اسم العميل',pickup:'نقطة الانطلاق',destination:'الوجهة',vehicle:'السيارة / الخدمة',days:'الأيام',coverage:'تفاصيل الباقة',payment:'طريقة الدفع'};
  for(const k of bilingualFields){
   if(k==='payment'&&d.payment==='__other__')continue;
-  if(k==='notes'&&d.serviceVariant==='courier'&&arabicScript.test(fmt(d[k])))continue;
   if(k==='customer'&&/^عميل\s*[—–-]\s*\+?\d+$/.test(fmt(d[k])))continue;
-  if(!bilingualValue(d[k]))throw Error('أدخل البيان بالعربية والإنجليزية: '+({customer:'اسم العميل',pickup:'نقطة الانطلاق',destination:'الوجهة',vehicle:'السيارة / الخدمة',days:'الأيام',coverage:'تفاصيل الباقة',notes:'الملاحظات',payment:'طريقة الدفع'}[k]));
+  if(!bilingualValue(d[k]))missing.push(labels[k]);
  }
- if(d.payment==='__other__'&&!bilingualValue(d.paymentOther))throw Error('أدخل طريقة الدفع بالعربية والإنجليزية.');
- if(fmt(d.stops))for(const line of d.stops.split('\n').filter(fmt)){const a=line.split('|');if(a.length<2||!arabicScript.test(a[0])||!latinScript.test(a[1]))throw Error('اكتب كل محطة: العربية | الإنجليزية | الوقت (مرة واحدة).');}
- return d;
+ if(d.payment==='__other__'&&!bilingualValue(d.paymentOther))missing.push('طريقة الدفع');
+ if(fmt(d.stops)&&d.stops.split('\n').filter(fmt).some(line=>{const a=line.split('|');return a.length<2||!arabicScript.test(a[0])||!latinScript.test(a[1]);}))missing.push('المحطات الوسيطة');
+ return missing;
 }
+function requireBilingual(input){return {...input};}
 // Load licensed, versioned local font files before issuing a PDF. No third-party font service.
 let typographyPromise;
 function invoiceTypography(){
@@ -847,7 +849,7 @@ function mount(admin){
     <div class="gen-form-actions"><button class="primary-button" type="submit">معاينة الفاتورة</button></div>
    </form>
    <p id="gen-message" role="status"></p>
-   <div id="gen-preview" hidden><div id="gen-canvas"></div><button id="gen-approve" class="primary-button" type="button">اعتماد وإصدار الفاتورة</button><button id="gen-edit" class="ghost-button" type="button">تعديل البيانات</button></div>
+   <div id="gen-preview" hidden><div id="gen-canvas"></div><p id="gen-preview-warning" role="status" hidden></p><button id="gen-approve" class="primary-button" type="button">اعتماد وإصدار الفاتورة</button><button id="gen-edit" class="ghost-button" type="button">تعديل البيانات</button></div>
   </div>`;
  const form=$('gen-form'),type=$('gen-type'),preview=$('gen-preview'),msg=$('gen-message');let pending=null,draftId=null,drafts=[],busy=false,draftsLoading=false,reservedNumber='',reservationRequest=null;
  const say=(s)=>{msg.textContent=s;};
@@ -864,7 +866,7 @@ function mount(admin){
  }
  function requestNumber(){ensureNumber().catch(e=>say(e.message));}
 
- function resetPreview(){pending=null;preview.hidden=true;$('gen-canvas').replaceChildren();form.hidden=false;type.disabled=false;$('gen-drafts').disabled=false;$('gen-refresh').disabled=false;}
+ function resetPreview(){pending=null;preview.hidden=true;$('gen-canvas').replaceChildren();$('gen-preview-warning').hidden=true;$('gen-preview-warning').textContent='';form.hidden=false;type.disabled=false;$('gen-drafts').disabled=false;$('gen-refresh').disabled=false;}
  let completedSteps=new Set();
  function steps(){return [...form.querySelectorAll('.gen-step')];}
  function openStep(key,focus=false){
@@ -1004,7 +1006,7 @@ function mount(admin){
   finally{draftsLoading=false;if(preview.hidden)refresh.disabled=false;}
  }
  type.addEventListener('change',()=>{draftId=null;$('gen-drafts').value='';fields();say('');});$('gen-refresh').addEventListener('click',()=>loadDrafts(true));$('gen-drafts').addEventListener('change',()=>{const d=drafts.find(x=>x.id===$('gen-drafts').value);if(!d){draftId=null;fields();return;}draftId=d.id;if(types[d.payload?.type])type.value=d.payload.type;if(admin.activeWorkspace==='drafts')admin.openWorkspace('create');fields(d.payload);$('gen-draft-section').open=false;say('راجع المسودة وأكمل البيانات الناقصة.');});
- form.addEventListener('submit',async e=>{e.preventDefault();if(busy)return;busy=true;try{const number=await ensureNumber();const d=validate(requireBilingual({type:type.value,...Object.fromEntries(new FormData(form)),number,automaticPricing:true}));const token=admin.generateSecureToken(),code=admin.generateShortCode();const link=admin.buildCustomerLink({secure_token:token,short_code:code});const canvas=await renderInvoice(d,link);const file=pdfFromCanvas(canvas,d.number);pending={d,token,code,link,file,draftId};$('gen-canvas').replaceChildren(canvas);form.hidden=true;type.disabled=true;$('gen-drafts').disabled=true;$('gen-refresh').disabled=true;preview.hidden=false;say('مسودة للمعاينة فقط؛ الرابط لن يعمل قبل الاعتماد.');preview.scrollIntoView({behavior:'smooth',block:'start'});}catch(err){say(err.message||'تعذّرت المعاينة.');msg.scrollIntoView({block:'nearest'});}finally{busy=false;}});
+ form.addEventListener('submit',async e=>{e.preventDefault();if(busy)return;busy=true;try{const number=await ensureNumber();const d=validate({type:type.value,...Object.fromEntries(new FormData(form)),number,automaticPricing:true});const token=admin.generateSecureToken(),code=admin.generateShortCode();const link=admin.buildCustomerLink({secure_token:token,short_code:code});const canvas=await renderInvoice(d,link);const file=pdfFromCanvas(canvas,d.number);pending={d,token,code,link,file,draftId};$('gen-canvas').replaceChildren(canvas);form.hidden=true;type.disabled=true;$('gen-drafts').disabled=true;$('gen-refresh').disabled=true;preview.hidden=false;const missing=bilingualWarnings(d),warning=$('gen-preview-warning');warning.hidden=!missing.length;warning.textContent=missing.length?'يُفضّل استكمال العربية والإنجليزية في: '+missing.join('، ')+'. يمكنك تعديل البيانات أو اعتماد الفاتورة كما هي.':'';say('مسودة للمعاينة فقط؛ الرابط لن يعمل قبل الاعتماد.');preview.scrollIntoView({behavior:'smooth',block:'start'});}catch(err){say(err.message||'تعذّرت المعاينة.');msg.scrollIntoView({block:'nearest'});}finally{busy=false;}});
  $('gen-edit').addEventListener('click',()=>{if(!busy){resetPreview();say('');}});
  $('gen-approve').addEventListener('click',async()=>{if(!pending||busy)return;busy=true;const btn=$('gen-approve');btn.disabled=true;$('gen-edit').disabled=true;let path='';let stored=false,inserted=false;const p=pending;try{
  const {data:session,error:sessionError}=await admin.supabase.auth.getUser();if(sessionError||!admin.isAuthorized(session?.user))throw Error('أعد تسجيل الدخول.');
@@ -1018,5 +1020,5 @@ function mount(admin){
  root.addEventListener('generator-activate',requestNumber);
  fields();loadDrafts();
 }
-window.GreenTopInvoiceGenerator=Object.freeze({mount,validate,requireBilingual,qrMatrix,renderInvoice,pdfFromCanvas,rentalSchedule,calculatedGross,pricingSummary,calculatedTotal,invoiceFields,invoiceFormSteps,cashNotice,isCash,clockValue,field,drawPaymentSeal,paymentSealPalettes,rentalPalette});
+window.GreenTopInvoiceGenerator=Object.freeze({mount,validate,requireBilingual,bilingualWarnings,qrMatrix,renderInvoice,pdfFromCanvas,rentalSchedule,calculatedGross,pricingSummary,calculatedTotal,invoiceFields,invoiceFormSteps,cashNotice,isCash,clockValue,field,drawPaymentSeal,paymentSealPalettes,rentalPalette});
 })();

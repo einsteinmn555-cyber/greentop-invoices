@@ -848,3 +848,17 @@ test('discounts compute exact net total for all service modes, with no manual fi
   assert.doesNotMatch(source,/autoAmount|المبلغ الحالي يدوي|يمكنك تعديله/)
   assert.match(source,/number,automaticPricing:true/)
 })
+
+test('single-language customer and Arabic notes can be previewed, without fabricated translations', async () => {
+  const {runInNewContext}=await import('node:vm'),window={}
+  const source=await read('js/invoice-generator.js');runInNewContext(source,{window})
+  const {validate,requireBilingual,bilingualWarnings}=window.GreenTopInvoiceGenerator
+  const data={type:'subscription',subscriptionKind:'monthly',number:'TEST',customer:'محمد أحمد',notes:'تمت الاستفادة من عرض العام الجديد بنسبة ١٠٪',quantity:2,unitPrice:200,discountEnabled:'yes',discountKind:'percent',discountValue:10,automaticPricing:true}
+  const preview=validate(requireBilingual(data));assert.equal(preview.customer,data.customer);assert.equal(preview.notes,data.notes);assert.equal(preview.amount,360)
+  assert.equal(bilingualWarnings(preview).join(','),'اسم العميل')
+  assert.equal(bilingualWarnings({...preview,customer:'محمد أحمد\nMohamed Ahmed'}).length,0)
+  for(const type of ['trip','subscription','rental'])assert.doesNotThrow(()=>validate({type,number:'TEST',customer:'محمد أحمد',notes:'ملاحظات عربية فقط'}))
+  assert.doesNotMatch(source,/validate\(requireBilingual\(/)
+  assert.match(source,/يمكنك تعديل البيانات أو اعتماد الفاتورة كما هي/)
+  assert.match(source,/const missing=bilingualWarnings\(d\)/)
+})

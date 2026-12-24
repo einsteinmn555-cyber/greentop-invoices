@@ -99,3 +99,5 @@
 #gen-fields .field[hidden] { display:none !important; }
 #gen-fields #gen-calc-hint[data-error="true"] { color:#FFD7B4 !important; }
 #gen-fields #gen-amount[readonly] { color:#dcffe8; background:#173b32; border-color:#83c7a1; font-weight:700; }
+
+#gen-preview-warning:not([hidden]) { background:#fff2d5; color:#634514; border:1px solid #d4ad5f; border-radius:10px; padding:10px; margin:10px 0; line-height:1.65; font-size:.9rem; }
