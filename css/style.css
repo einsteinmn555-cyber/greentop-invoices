@@ -814,13 +814,13 @@ button {
 }
 .kw-lettering {
   width:100%; height:auto; overflow:visible;
-  filter:drop-shadow(0 0 .38cqw #ffdb8d40);
+  filter:drop-shadow(0 0 .32cqw #ffcd65a0);
   animation:rise 4s ease-in-out infinite;
 }
 @keyframes rise {
   0%,100% { opacity:0; transform:translateY(108%); }
   18%,55% { opacity:1; transform:translateY(0); }
-  32% { opacity:1; transform:translateY(0); filter:drop-shadow(0 0 .55cqw #ffdb8d90); }
+  32% { opacity:1; transform:translateY(0); filter:drop-shadow(0 0 .42cqw #ffcd65bd); }
   77%,99% { opacity:0; transform:translateY(-22%); }
 }
 .skyline-lights {
