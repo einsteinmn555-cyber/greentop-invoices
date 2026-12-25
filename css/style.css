@@ -796,7 +796,7 @@ button {
 }
 .skyline-flight img {
   mix-blend-mode: normal;
-  clip-path: polygon(0 0,39.4% 0,39.4% 16.8%,36.5% 19.5%,31.3% 24%,31.3% 29%,26% 30.6%,0 30.6%);
+  clip-path: url(#plane-cut);
 }
 @keyframes flight {
   0%,100% { transform: translateY(0) rotate(0); }
@@ -832,8 +832,8 @@ button {
 .skyline-spark {
   position: absolute;
   z-index: 2;
-  width: clamp(1.15px, .35vw, 2.1px);
-  height: clamp(1.15px, .35vw, 2.1px);
+  width: clamp(.68px, .2vw, 1.15px);
+  height: clamp(.68px, .2vw, 1.15px);
   transform: translate(-50%, -50%);
   border-radius: 50%;
   color: #fff;
@@ -850,7 +850,7 @@ button {
   width: 2.9em;
   height: .49em;
   content: "";
-  font-size: clamp(1px, .32vw, 1.85px);
+  font-size: clamp(.58px, .18vw, 1px);
   transform: translate(-50%, -50%);
   border-radius: 90%;
   background: currentColor;
@@ -870,7 +870,7 @@ button {
   transform: translate(-50%, -50%);
   background: var(--beacon-core);
   box-shadow: 0 0 2px 1px var(--beacon-color), 0 0 7px 2px var(--beacon-color), 0 0 12px 3px var(--beacon-halo);
-  animation: skyline-beacon-pulse 3s ease-in-out infinite;
+
 }
 .skyline-plane-green {
   left: 8.6%;
@@ -890,15 +890,15 @@ button {
   --beacon-core: #ffe0dc;
   --beacon-color: #ff263d;
   --beacon-halo: #ff163d77;
-  animation-duration: 3.9s;
-  animation-delay: -1.8s;
+  animation: skyline-beacon-pulse 3.9s ease-in-out infinite;
 }
 .skyline-tower-red.hamra {
   left:72.7%; top:34.55%;
+  animation-delay: -1.95s;
   transform:translate(-50%,-50%) scale(.64);
 }
 @keyframes skyline-beacon-pulse {
-  0%, 53%, 100% { opacity: .06; }
+  0%, 48%, 100% { opacity: 0; }
   15%, 32% { opacity: 1; }
   42% { opacity: .22; }
 }
@@ -915,38 +915,24 @@ button {
 }
 .skyline-flag-single { left: 42.25%; top: 57.4%; width: 2.85%; height: 24.5%; }
 .skyline-flag-double { left: 49.55%; top: 59.1%; width: 3.75%; height: 22.8%; }
-.skyline-shaft {
-  position:absolute;
-  transform:translateX(-50%);
-  clip-path:polygon(45% 0,55% 0,100% 100%,0 100%);
-}
-.single-tip { left:43.65%; top:24.3%; width:1.16%; height:17.4%; }
-.double-tip { left:51.3%; top:5.6%; width:1.18%; height:19.6%; }
-.bridge { left:51.3%; top:34.45%; width:1.72%; height:6.1%; clip-path:polygon(14% 0,86% 0,100% 100%,0 100%); }
-.skyline-flag::after,.skyline-shaft::after {
+.skyline-flag::after {
   content:"";
   position:absolute;
   inset:0;
   background:#000;
   clip-path:polygon(29% 0,45% 0,16% 100%,0 100%);
 }
-.skyline-shaft::after { clip-path:polygon(45% 0,59% 0,21% 100%,0 100%); }
-.bridge::after { clip-path:polygon(14% 0,34% 0,20% 100%,0 100%); }
-.skyline-flag > span,.skyline-shaft {
+.skyline-flag > span {
   display: block;
-  flex: 0 0 47.5%;
+  flex: 0 0 auto;
   min-height: 0;
   background-image: radial-gradient(circle, var(--dot-core) 0%, var(--dot-core) 14%, var(--dot-color) 27%, var(--dot-halo) 43%, transparent 66%);
   background-size: clamp(2.9px, .83vw, 4.5px) clamp(2.9px, .83vw, 4.5px);
   background-position: center;
 }
-.skyline-flag .flag-green { flex-basis: 5%; }
-.skyline-flag .flag-green,.skyline-shaft { --dot-core:#e5ffdf; --dot-color:#23f959; --dot-halo:#18ff3566; background-color:#00db4280; }
-.skyline-shaft.bridge,.skyline-flag .flag-white { --dot-core:#fff; --dot-color:#f1fff7; --dot-halo:#f4fff580; background-color:#cfe9db22; }
-.skyline-flag .flag-red { --dot-core:#ffe1db; --dot-color:#ff3046; --dot-halo:#ff203b88; background-color:#a8102630; }
-.skyline-shaft.bridge { background-color:#eefeffa8; }
-.skyline-flag-double .flag-white { flex-basis:25%; }
-.skyline-flag-double .flag-red { flex-basis:75%; }
+.skyline-flag .flag-green { flex-basis:40%; --dot-core:#e5ffdf; --dot-color:#23f959; --dot-halo:#18ff3566; background-color:#00db4280; }
+.skyline-flag .flag-white { flex-basis:32%; --dot-core:#fff; --dot-color:#f1fff7; --dot-halo:#f4fff580; background-color:#cfe9db22; }
+.skyline-flag .flag-red { flex-basis:28%; --dot-core:#ffe1db; --dot-color:#ff3046; --dot-halo:#ff203b88; background-color:#a8102630; }
 .skyline-flag-double { animation-delay: -3.1s; }
 @keyframes skyline-flag-glow {
   0%, 100% { opacity: .82; }
@@ -954,6 +940,7 @@ button {
 }
 @media (prefers-reduced-motion: reduce) {
   .skyline-flight,.airline-mark,.kw-lettering { animation:none; }
+  .skyline-tower-red.hamra { opacity:0; }
   .skyline-spark, .skyline-beacon, .skyline-flag { animation: none !important; opacity: .82; }
 }
 .skyline-spark.s01 { left:42.60%; top:43.029%; animation-duration:5.30s; animation-delay:-2.24s; }
