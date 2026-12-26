@@ -112,7 +112,7 @@ Deno.serve(async request => {
       const reason = safeText(body.reason, 300);
       const codeMinutes = Number(body.code_minutes);
       const sessionMinutes = Number(body.session_minutes);
-      if (!validUuid(invoiceId) || !validPhone(phone) ||
+      if (!validUuid(invoiceId) || !validPhone(phone) || !deviceRaw ||
           !['customer', 'captain', 'employee'].includes(role) ||
           reason.length < 2 || !Number.isInteger(codeMinutes) || codeMinutes < 1 || codeMinutes > 1440 ||
           !Number.isInteger(sessionMinutes) || sessionMinutes < 1 || sessionMinutes > 1440) {
@@ -137,6 +137,12 @@ Deno.serve(async request => {
         .eq('invoice_id', invoiceId).eq('recipient_phone', phone).eq('recipient_role', role)
         .is('consumed_at', null).is('revoked_at', null);
       if (revokeError) return reply({ error: 'code_issue_failed' }, 503);
+
+      const { count: recentCodes } = await db.schema('invoice_security').from('access_codes')
+        .select('id', { count: 'exact', head: true })
+        .eq('invoice_id', invoiceId).eq('recipient_phone', phone)
+        .gte('created_at', new Date(Date.now() - 5 * 60_000).toISOString());
+      if ((recentCodes || 0) >= 5) return reply({ error: 'code_rate_limited' }, 429);
 
       const code = randomDigits(8);
       const codeHash = await sha256(code);
@@ -244,7 +250,7 @@ Deno.serve(async request => {
       const invoiceId = body.invoice_id;
       const previewRole = body.preview_role;
       const sessionMinutes = Number(body.session_minutes);
-      if (!validUuid(invoiceId) || !['customer', 'captain', 'employee'].includes(previewRole) ||
+      if (!validUuid(invoiceId) || !deviceRaw || !['customer', 'captain', 'employee'].includes(previewRole) ||
           !Number.isInteger(sessionMinutes) || sessionMinutes < 1 || sessionMinutes > 1440) {
         return reply({ error: 'invalid_preview_request' }, 400);
       }
@@ -285,7 +291,7 @@ Deno.serve(async request => {
       const { data: session, error: sessionError } = await db.schema('invoice_security').from('access_sessions')
         .select('id, invoice_id, role, preview_role, is_owner_preview, session_reference, device_id_hash, expires_at, revoked_at')
         .eq('session_token_hash', await sha256(token)).maybeSingle();
-      if (sessionError || !session || session.revoked_at || new Date(session.expires_at).getTime() <= Date.now()) {
+      if (sessionError || !session || session.revoked_at || new Date(session.expires_at).getTime() <= Date.now() || !deviceHash || session.device_id_hash !== deviceHash) {
         return reply({ error: 'session_expired' }, 401);
       }
       const { data: invoice, error: invoiceError } = await db.from('invoices')
@@ -325,10 +331,10 @@ Deno.serve(async request => {
 
     if (action === 'close') {
       const token = safeText(body.session_token, 128);
-      if (!/^[a-f0-9]{64}$/.test(token)) return reply({ error: 'invalid_session' }, 401);
+      if (!/^[a-f0-9]{64}$/.test(token) || !deviceHash) return reply({ error: 'invalid_session' }, 401);
       const { data: session } = await db.schema('invoice_security').from('access_sessions')
-        .select('id, invoice_id, role, session_reference').eq('session_token_hash', await sha256(token)).maybeSingle();
-      if (!session) return reply({ success: true });
+        .select('id, invoice_id, role, session_reference, device_id_hash').eq('session_token_hash', await sha256(token)).maybeSingle();
+      if (!session || session.device_id_hash !== deviceHash) return reply({ success: true });
       await db.schema('invoice_security').from('access_sessions')
         .update({ revoked_at: new Date().toISOString() }).eq('id', session.id).is('revoked_at', null);
       await db.schema('invoice_security').from('access_events').insert({
