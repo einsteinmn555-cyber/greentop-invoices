@@ -7,7 +7,7 @@ const deviceId=sessionStorage.getItem('gt-secure-device')||crypto.randomUUID();
 sessionStorage.setItem('gt-secure-device',deviceId);
 const $=id=>document.getElementById(id);
 let accessToken='';
-function msg(id,text,error=false){const el=$(id);el.textContent=text;el.style.color=error?'#ff9b9b':'';}
+function msg(id,text,error=false){const el=$(id);el.textContent=text;el.classList.toggle('is-error',error);}
 function phone(v){const d=String(v||'').replace(/\D/g,'');return /^[0-9]{8}$/.test(d)?'965'+d:/^965[0-9]{8}$/.test(d)?d:'';}
 async function invoke(action,data){const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json',apikey:config.SUPABASE_ANON_KEY,Authorization:'Bearer '+accessToken},body:JSON.stringify({action,device_id:deviceId,...data}),cache:'no-store',credentials:'omit'});const b=await r.json().catch(()=>({}));if(!r.ok)throw Error(b.error||'تعذّر تنفيذ الطلب.');return b;}
 async function init(){
@@ -42,18 +42,18 @@ function renderAudit(data){
  const root=$('log-output');root.replaceChildren();root.hidden=false;
  const session=data.session;
  if(session){
-  const box=document.createElement('div');box.className='hint';
+  const box=document.createElement('div');box.className='hint audit-session';
   box.textContent='الفاتورة: '+session.invoice_id+' | الصفة: '+(session.preview_role||session.role)+' | الهاتف: '+(session.recipient_phone||'معاينة المالك')+' | بداية الجلسة: '+new Date(session.created_at).toLocaleString('ar-KW',{timeZone:'Asia/Kuwait'})+' | آخر نشاط: '+new Date(session.last_seen_at).toLocaleString('ar-KW',{timeZone:'Asia/Kuwait'})+' | الانتهاء: '+new Date(session.expires_at).toLocaleString('ar-KW',{timeZone:'Asia/Kuwait'})+' | الحالة: '+(session.revoked_at?'منتهية/ملغاة':'غير ملغاة');
   root.appendChild(box);
  }
  const events=data.events||[];
  if(!events.length){const p=document.createElement('p');p.textContent='لا توجد أحداث مسجلة لهذا الرقم المرجعي.';root.appendChild(p);return;}
  for(const event of events){
-  const row=document.createElement('div');row.style.cssText='border-top:1px solid #34513d;padding:10px 0;line-height:1.8';
-  const title=document.createElement('strong');title.textContent=event.event_type+' — '+(event.role||'غير محدد');
-  const time=document.createElement('div');time.className='hint';time.textContent=new Date(event.created_at).toLocaleString('ar-KW',{timeZone:'Asia/Kuwait'});
-  const details=document.createElement('div');details.className='hint';details.textContent='الهاتف: '+(event.recipient_phone||'غير متاح')+' | الجهاز: '+(event.device_id_hash||'غير متاح')+' | المتصفح: '+(event.user_agent||'غير متاح');
-  const detail=document.createElement('div');detail.className='hint';detail.textContent=event.detail?JSON.stringify(event.detail):'';
+  const row=document.createElement('div');row.className='audit-row';
+  const title=document.createElement('strong');title.className='audit-title';title.textContent=event.event_type+' — '+(event.role||'غير محدد');
+  const time=document.createElement('div');time.className='audit-time';time.textContent=new Date(event.created_at).toLocaleString('ar-KW',{timeZone:'Asia/Kuwait'});
+  const details=document.createElement('div');details.className='audit-details';details.textContent='الهاتف: '+(event.recipient_phone||'غير متاح')+' | الجهاز: '+(event.device_id_hash||'غير متاح')+' | المتصفح: '+(event.user_agent||'غير متاح');
+  const detail=document.createElement('div');detail.className='audit-detail';detail.textContent=event.detail?JSON.stringify(event.detail):'';
   row.append(title,time,details,detail);root.appendChild(row);
  }
 }
