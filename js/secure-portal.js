@@ -317,7 +317,7 @@
   window.addEventListener('pagehide', () => {
     if (!sessionToken || !endpoint) return;
     const body = JSON.stringify({ action: 'close', session_token: sessionToken, device_id: deviceId });
-    navigator.sendBeacon(endpoint, new Blob([body], { type: 'application/json' }));
+    navigator.sendBeacon(endpoint, new Blob([body], { type: 'text/plain;charset=UTF-8' }));
     sessionStorage.removeItem('gt-secure-session');
     sessionStorage.removeItem('gt-secure-preview');
   });
