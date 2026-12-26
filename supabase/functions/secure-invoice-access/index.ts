@@ -475,7 +475,7 @@ Deno.serve(async request => {
         }
         const sourceData = source.payload as Record<string, unknown>;
         const captainFields = [
-          'type', 'rentalKind', 'subscriptionKind', 'pickup', 'destination', 'stops',
+          'type', 'rentalKind', 'subscriptionKind', 'pickup', 'destination', 'stops', 'duration', 'quantity',
           'start', 'end', 'time', 'endTime', 'passengers', 'children', 'bags',
           'vehicle', 'coverage', 'days', 'pickupTime', 'destinationTime',
           'amount', 'paid', 'status', 'payment', 'notes',
