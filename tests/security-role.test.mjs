@@ -106,6 +106,15 @@ test('legacy endpoint preserves old links and rejects role_v1 invoices only', as
   assert.match(ts, /hasValidToken/);
 });
 
+test('captain payload is explicitly minimized and excludes customer identity and invoice number', async () => {
+  const api = await read('supabase/functions/secure-invoice-access/index.ts');
+  const start = api.indexOf('const captainFields');
+  const end = api.indexOf('captainData = Object.fromEntries', start);
+  assert.ok(start >= 0 && end > start);
+  assert.doesNotMatch(api.slice(start, end), /customer|phone|number/i);
+  assert.match(api, /effectiveRole === 'customer' \? \{ invoice_number:/);
+});
+
 test('captain view calculates collection from source fields and has separate customer view', async () => {
   const js = await read('js/secure-portal.js');
   assert.match(js, /const due = amount - paid/);
