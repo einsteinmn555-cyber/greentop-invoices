@@ -90,6 +90,33 @@ Deno.serve(async request => {
   const deviceHash = deviceRaw ? await sha256(deviceRaw) : null;
 
   try {
+    // Cleanup runs at most once per 24 hours; the database function serializes concurrent calls.
+    const { error: cleanupError } = await db.rpc('cleanup_expired_invoice_security');
+    if (cleanupError) console.warn('Security log cleanup was skipped.');
+
+    if (action === 'get_retention') {
+      if (!isOwner) return reply({ error: 'unauthorized' }, 401);
+      const { data: settings, error } = await db.from('invoice_security_settings')
+        .select('event_retention_days, last_cleanup_at, updated_at').eq('id', 1).maybeSingle();
+      if (error || !settings) return reply({ error: 'retention_settings_unavailable' }, 503);
+      return reply({ success: true, settings });
+    }
+
+    if (action === 'set_retention_days') {
+      if (!isOwner || !actor) return reply({ error: 'unauthorized' }, 401);
+      const days = Number(body.days);
+      if (!Number.isInteger(days) || days < 30 || days > 365) {
+        return reply({ error: 'retention_days_out_of_range' }, 400);
+      }
+      const { error } = await db.from('invoice_security_settings').update({
+        event_retention_days: days,
+        updated_by: actor.id,
+        updated_at: new Date().toISOString(),
+      }).eq('id', 1);
+      if (error) return reply({ error: 'retention_update_failed' }, 503);
+      return reply({ success: true, event_retention_days: days });
+    }
+
     if (action === 'lookup_reference') {
       if (!isOwner) return reply({ error: 'unauthorized' }, 401);
       const reference = safeText(body.session_reference, 40);
