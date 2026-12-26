@@ -16,7 +16,7 @@ test('security records are private and store only hashes', async () => {
   const sql = await read('supabase/migrations/202612270001_invoice_role_security_foundation.sql');
   for (const table of ['invoice_security_role_assignments','invoice_security_access_codes','invoice_security_access_sessions','invoice_security_access_events']) {
     assert.match(sql, new RegExp('alter table public\\.' + table + ' enable row level security', 'i'));
-    assert.match(sql, new RegExp('revoke all on public\\.' + table, 'i'));
+    assert.match(sql, new RegExp('revoke all on public\\.' + table + '(,|\\s)', 'i'));
   }
   assert.match(sql, /code_hash text not null/i);
   assert.match(sql, /session_token_hash text not null/i);
