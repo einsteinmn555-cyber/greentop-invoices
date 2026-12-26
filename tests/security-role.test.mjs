@@ -34,6 +34,20 @@ test('new portal never uses the legacy invoice token endpoint', async () => {
   assert.doesNotMatch(js, /get-invoice-url/);
 });
 
+test('one-time codes use a server-keyed HMAC rather than a guessable plain hash', async () => {
+  const api = await read('supabase/functions/secure-invoice-access/index.ts');
+  assert.match(api, /async function codeHmac/);
+  assert.equal((api.match(/codeHmac\(code, serviceKey\)/g) || []).length, 2);
+  assert.doesNotMatch(api, /sha256\(code\)/);
+});
+
+test('new security pages avoid inline styles blocked by the deployed content policy', async () => {
+  for (const path of ['secure.html','security-admin.html','js/secure-portal.js','js/security-admin.js']) {
+    const source = await read(path);
+    assert.doesNotMatch(source, /<style|\sstyle\s*=|\.style\./i, path);
+  }
+});
+
 test('legacy endpoint preserves old links and rejects role_v1 invoices only', async () => {
   const ts = await read('supabase/functions/get-invoice-url/index.ts');
   assert.match(ts, /security_mode/);
