@@ -91,6 +91,8 @@
       $('secure-watermark').textContent = 'نسخة خاصة بالمستلم • ' + viewed.session_reference;
       const policyLink = document.querySelector('[data-customer-policy]');
       if (policyLink) policyLink.hidden = viewed.invoice_type === 'subscription';
+      const reviewLink = document.querySelector('[data-customer-review]');
+      if (reviewLink && viewed.review_url) reviewLink.href = viewed.review_url;
       await renderPdf(viewed.url, viewed.session_reference);
     }
   }
