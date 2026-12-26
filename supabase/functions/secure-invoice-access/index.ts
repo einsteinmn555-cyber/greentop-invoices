@@ -268,6 +268,7 @@ Deno.serve(async request => {
         recipient_user_id: actor.id,
         session_token_hash: await sha256(sessionToken),
         session_reference: sessionReference,
+        device_id_hash: deviceHash,
         is_owner_preview: true,
         user_agent: userAgent,
         expires_at: new Date(Date.now() + sessionMinutes * 60_000).toISOString(),
