@@ -306,11 +306,32 @@ Deno.serve(async request => {
       if (invoiceError || !invoice || !invoice.is_enabled || invoice.security_mode !== 'role_v1') {
         return reply({ error: 'invoice_unavailable' }, 404);
       }
+      const effectiveRole = session.is_owner_preview ? session.preview_role : session.role;
+      if (effectiveRole === 'employee') {
+        await db.from('invoice_security_access_sessions')
+          .update({ last_seen_at: new Date().toISOString() }).eq('id', session.id);
+        await db.from('invoice_security_access_events').insert({
+          invoice_id: session.invoice_id,
+          session_id: session.id,
+          role: effectiveRole,
+          event_type: 'invoice_viewed',
+          session_reference: session.session_reference,
+          device_id_hash: session.device_id_hash,
+          user_agent: userAgent,
+          detail: { owner_preview: session.is_owner_preview, restricted_employee_view: true },
+        });
+        return reply({
+          success: true,
+          invoice_number: invoice.invoice_number,
+          role: effectiveRole,
+          session_reference: session.session_reference,
+          expires_in: 300,
+        });
+      }
+
       const { data: signed, error: signedError } = await db.storage.from('invoices')
         .createSignedUrl(invoice.file_path, 300);
       if (signedError || !signed?.signedUrl) return reply({ error: 'document_unavailable' }, 503);
-
-      const effectiveRole = session.is_owner_preview ? session.preview_role : session.role;
       let captainData: Record<string, unknown> | null = null;
       if (effectiveRole === 'captain') {
         const { data: source, error: sourceError } = await db.from('invoice_drafts')
