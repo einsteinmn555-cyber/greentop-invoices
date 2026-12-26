@@ -42,7 +42,8 @@ create table if not exists invoice_security.role_assignments (
   is_active boolean not null default true,
   created_by uuid not null references auth.users(id),
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  constraint role_assignments_role_phone_unique unique (role, phone)
 );
 
 create table if not exists invoice_security.access_codes (
@@ -71,6 +72,7 @@ create table if not exists invoice_security.access_sessions (
   id uuid primary key default gen_random_uuid(),
   invoice_id uuid not null references public.invoices(id) on delete cascade,
   role text not null check (role in ('customer', 'captain', 'employee', 'owner')),
+  preview_role text check (preview_role in ('customer', 'captain', 'employee')),
   recipient_user_id uuid references auth.users(id) on delete set null,
   recipient_phone text,
   session_token_hash text not null unique check (session_token_hash ~ '^[a-f0-9]{64}$'),
@@ -82,7 +84,8 @@ create table if not exists invoice_security.access_sessions (
   last_seen_at timestamptz not null default now(),
   expires_at timestamptz not null,
   revoked_at timestamptz,
-  check ((role = 'owner') = is_owner_preview)
+  check ((role = 'owner') = is_owner_preview),
+  check ((is_owner_preview and preview_role is not null) or (not is_owner_preview and preview_role is null))
 );
 
 create index if not exists access_sessions_invoice_created_idx
