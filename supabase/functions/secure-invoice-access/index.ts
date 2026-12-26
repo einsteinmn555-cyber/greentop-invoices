@@ -90,9 +90,16 @@ Deno.serve(async request => {
   const deviceHash = deviceRaw ? await sha256(deviceRaw) : null;
 
   try {
-    // Cleanup runs at most once per 24 hours; the database function serializes concurrent calls.
-    const { error: cleanupError } = await db.rpc('cleanup_expired_invoice_security');
-    if (cleanupError) console.warn('Security log cleanup was skipped.');
+    // Read first to avoid locking the settings row on ordinary requests.
+    const { data: retentionState, error: retentionReadError } = await db.from('invoice_security_settings')
+      .select('last_cleanup_at').eq('id', 1).maybeSingle();
+    if (retentionReadError) {
+      console.warn('Security log cleanup settings are not available yet.');
+    } else if (!retentionState?.last_cleanup_at ||
+      Date.now() - new Date(retentionState.last_cleanup_at).getTime() >= 24 * 60 * 60 * 1000) {
+      const { error: cleanupError } = await db.rpc('cleanup_expired_invoice_security');
+      if (cleanupError) console.warn('Security log cleanup was skipped.');
+    }
 
     if (action === 'get_retention') {
       if (!isOwner) return reply({ error: 'unauthorized' }, 401);
