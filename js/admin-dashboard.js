@@ -1024,7 +1024,7 @@
         return new URL(`/i/${shortCode}`, origin).toString();
       }
 
-      const url = new URL('/', origin);
+      const url = new URL('/', window.location.origin);
       url.searchParams.set('token', String(invoice?.secure_token || '').trim());
       return url.toString();
     }
