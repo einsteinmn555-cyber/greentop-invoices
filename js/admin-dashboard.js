@@ -859,6 +859,7 @@
         filePath = `${this.createUuid()}.pdf`;
         const secureToken = this.generateSecureToken();
         const shortCode = this.generateShortCode();
+        const invoiceId = this.createUuid();
 
         const { error: uploadError } = await this.supabase.storage
           .from('invoices')
@@ -873,6 +874,7 @@
         const { error: databaseError } = await this.supabase
           .from('invoices')
           .insert({
+            id: invoiceId,
             customer_name: customerName,
             customer_email: null,
             invoice_number: invoiceNumber,
@@ -890,6 +892,8 @@
         }
 
         const customerLink = this.buildCustomerLink({
+          id: invoiceId,
+          security_mode: 'role_v1',
           secure_token: secureToken,
           short_code: shortCode,
         });
