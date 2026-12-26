@@ -26,6 +26,13 @@ test('security records are private and store only hashes', async () => {
   assert.match(sql, /grant execute on function public\.consume_invoice_access_code[\s\S]*to service_role/i);
 });
 
+test('new invoice QR codes retain the compact short-link route and are verified server-side', async () => {
+  const admin = await read('js/admin-dashboard.js');
+  const generator = await read('js/invoice-generator.js');
+  assert.match(admin, /security_mode === 'role_v1'[\s\S]*new URL\(\`\/i\/\$\{shortCode\}\`, origin\)/);
+  assert.match(generator, /security_mode:'role_v1',short_code:code/);
+});
+
 test('chat-issued future invoices retain their source payload link', async () => {
   const sql = await read('supabase/migrations/202612270003_preserve_chat_invoice_source.sql');
   assert.match(sql, /returning id into new_invoice_id/i);
