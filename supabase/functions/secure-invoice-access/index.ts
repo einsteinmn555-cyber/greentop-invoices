@@ -131,6 +131,11 @@ Deno.serve(async request => {
           .select('user_id').eq('phone', phone).eq('role', role).eq('is_active', true).maybeSingle();
         if (!assignment) return reply({ error: 'recipient_role_not_assigned' }, 403);
       }
+      if (role === 'captain') {
+        const { data: source } = await db.from('invoice_drafts').select('id')
+          .eq('invoice_id', invoiceId).maybeSingle();
+        if (!source) return reply({ error: 'captain_data_not_available' }, 409);
+      }
 
       const { error: revokeError } = await db.from('invoice_security_access_codes')
         .update({ revoked_at: new Date().toISOString() })
@@ -305,6 +310,17 @@ Deno.serve(async request => {
         .createSignedUrl(invoice.file_path, 300);
       if (signedError || !signed?.signedUrl) return reply({ error: 'document_unavailable' }, 503);
 
+      const effectiveRole = session.is_owner_preview ? session.preview_role : session.role;
+      let captainData: Record<string, unknown> | null = null;
+      if (effectiveRole === 'captain') {
+        const { data: source, error: sourceError } = await db.from('invoice_drafts')
+          .select('payload').eq('invoice_id', session.invoice_id).maybeSingle();
+        if (sourceError || !source?.payload || typeof source.payload !== 'object') {
+          return reply({ error: 'captain_data_not_available' }, 409);
+        }
+        captainData = source.payload as Record<string, unknown>;
+      }
+
       await db.from('invoice_security_access_sessions')
         .update({ last_seen_at: new Date().toISOString() }).eq('id', session.id);
       await db.from('invoice_security_access_events').insert({
@@ -324,7 +340,8 @@ Deno.serve(async request => {
         invoice_type: invoice.notes === 'قالب subscription' ? 'subscription'
           : invoice.notes === 'قالب trip' ? 'trip'
           : invoice.notes === 'قالب rental' ? 'rental' : null,
-        role: session.is_owner_preview ? session.preview_role : session.role,
+        role: effectiveRole,
+        captain_data: captainData,
         session_reference: session.session_reference,
         expires_in: 300,
       });
