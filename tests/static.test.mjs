@@ -932,5 +932,11 @@ test('clock face exposes separate hour, colon, minute and temperature nodes', as
   const html = await read('index.html')
   assert.match(html, /<text id="kw-time"[^<>]*>\s*<tspan id="kw-hours">--<\/tspan>\s*<tspan id="kw-colon">:<\/tspan>\s*<tspan id="kw-minutes">--<\/tspan>\s*<\/text>/)
   assert.match(html, /<text id="kw-temp"[^<>]*>[^<]*<\/text>/)
-  assert.match(html, /<script src="\/js\/kuwait-clock.js" defer>/)
+  assert.match(html, /<script src="\/js\/kuwait-clock.js\?v=face2" defer>/)
+})
+
+test('clock uses the reference colors and a smaller separate Celsius unit', async () => {
+  const html = await read('index.html')
+  assert.match(html, /id="kw-time"[^<>]*fill="#f8fe7c"/)
+  assert.match(html, /id="kw-temperature" fill="#f9212f" visibility="hidden">\s*<text id="kw-temp"[^<>]*font-size="50"[^<>]*>–<\/text>\s*<text [^<>]*font-size="28"[^<>]*>°C<\/text>/)
 })

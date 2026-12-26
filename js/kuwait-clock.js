@@ -2,6 +2,7 @@
   const hoursLabel = document.getElementById('kw-hours')
   const minutesLabel = document.getElementById('kw-minutes')
   const temp = document.getElementById('kw-temp')
+  const temperature = document.getElementById('kw-temperature')
   const kuwait = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Asia/Kuwait', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
   })
@@ -12,11 +13,13 @@
   function render() {
     const now = Date.now()
     const current = cached?.hours?.find(h => h[0] <= now && now < h[0] + 3600000)
-    const label = current ? Math.round(current[1]) + '°C' : '–°C'
-    if (temp.textContent === label && temp.hasAttribute('visibility') === !current) return
+    const label = current ? String(Math.round(current[1])) : '–'
+    if (temp.textContent === label) return
     temp.textContent = label
-    if (!current) temp.setAttribute('visibility','hidden')
-    else temp.removeAttribute('visibility')
+    temp.setAttribute('textLength', label.length === 1 ? '25' : '51')
+    temp.setAttribute('x', label.length === 1 ? '910' : '897')
+    if (current) temperature.removeAttribute('visibility')
+    else temperature.setAttribute('visibility', 'hidden')
   }
   async function refresh() {
     const now = Date.now()
