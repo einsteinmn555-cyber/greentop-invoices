@@ -381,7 +381,23 @@ Deno.serve(async request => {
       const { data: session, error: sessionError } = await db.from('invoice_security_access_sessions')
         .select('id, invoice_id, role, preview_role, recipient_phone, is_owner_preview, session_reference, device_id_hash, expires_at, revoked_at')
         .eq('session_token_hash', await sha256(token)).maybeSingle();
-      if (sessionError || !session || session.revoked_at || new Date(session.expires_at).getTime() <= Date.now() || !deviceHash || session.device_id_hash !== deviceHash) {
+      if (sessionError || !session || session.revoked_at) {
+        return reply({ error: 'session_expired' }, 401);
+      }
+      if (new Date(session.expires_at).getTime() <= Date.now()) {
+        await db.from('invoice_security_access_events').insert({
+          invoice_id: session.invoice_id,
+          session_id: session.id,
+          role: session.role,
+          recipient_phone: session.recipient_phone,
+          event_type: 'session_expired',
+          session_reference: session.session_reference,
+          device_id_hash: session.device_id_hash,
+          user_agent: userAgent,
+        });
+        return reply({ error: 'session_expired' }, 401);
+      }
+      if (!deviceHash || session.device_id_hash !== deviceHash) {
         return reply({ error: 'session_expired' }, 401);
       }
       const { data: invoice, error: invoiceError } = await db.from('invoices')
