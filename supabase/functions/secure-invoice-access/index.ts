@@ -305,7 +305,7 @@ Deno.serve(async request => {
       });
 
       const sessionToken = randomHex(32);
-      const sessionReference = 'GT-' + randomHex(4).toUpperCase();
+      const sessionReference = 'GT-' + randomHex(8).toUpperCase();
       const tokenHash = await sha256(sessionToken);
       const expiresAt = new Date(Date.now() + Number(result.session_minutes) * 60_000).toISOString();
       const { data: session, error: sessionError } = await db.from('invoice_security_access_sessions')
@@ -349,7 +349,7 @@ Deno.serve(async request => {
         return reply({ error: 'invoice_not_available' }, 404);
       }
       const sessionToken = randomHex(32);
-      const sessionReference = 'GT-PREVIEW-' + randomHex(3).toUpperCase();
+      const sessionReference = 'GT-PREVIEW-' + randomHex(8).toUpperCase();
       const { data: session, error } = await db.from('invoice_security_access_sessions').insert({
         invoice_id: invoiceId,
         role: 'owner',
