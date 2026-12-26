@@ -36,5 +36,34 @@ $('staff-form').addEventListener('submit',async e=>{
  try{const p=phone($('staff-phone').value);if(!p)throw Error('رقم الهاتف غير صحيح.');await invoke('assign_role',{role:$('staff-role').value,display_name:$('staff-name').value.trim(),phone:p});msg('staff-message','تم حفظ صفة الموظف ورقم الهاتف.');e.target.reset();}
  catch(err){msg('staff-message',err.message,true);}finally{btn.disabled=false;}
 });
+function renderAudit(data){
+ const root=$('log-output');root.replaceChildren();root.hidden=false;
+ const session=data.session;
+ if(session){
+  const box=document.createElement('div');box.className='hint';
+  box.textContent='الفاتورة: '+session.invoice_id+' | الصفة: '+(session.preview_role||session.role)+' | الهاتف: '+(session.recipient_phone||'معاينة المالك')+' | بداية الجلسة: '+new Date(session.created_at).toLocaleString('ar-KW',{timeZone:'Asia/Kuwait'})+' | آخر نشاط: '+new Date(session.last_seen_at).toLocaleString('ar-KW',{timeZone:'Asia/Kuwait'})+' | الانتهاء: '+new Date(session.expires_at).toLocaleString('ar-KW',{timeZone:'Asia/Kuwait'})+' | الحالة: '+(session.revoked_at?'منتهية/ملغاة':'غير ملغاة');
+  root.appendChild(box);
+ }
+ const events=data.events||[];
+ if(!events.length){const p=document.createElement('p');p.textContent='لا توجد أحداث مسجلة لهذا الرقم المرجعي.';root.appendChild(p);return;}
+ for(const event of events){
+  const row=document.createElement('div');row.style.cssText='border-top:1px solid #34513d;padding:10px 0;line-height:1.8';
+  const title=document.createElement('strong');title.textContent=event.event_type+' — '+(event.role||'غير محدد');
+  const time=document.createElement('div');time.className='hint';time.textContent=new Date(event.created_at).toLocaleString('ar-KW',{timeZone:'Asia/Kuwait'});
+  const details=document.createElement('div');details.className='hint';details.textContent='الجهاز: '+(event.device_id_hash||'غير متاح')+' | المتصفح: '+(event.user_agent||'غير متاح');
+  const detail=document.createElement('div');detail.className='hint';detail.textContent=event.detail?JSON.stringify(event.detail):'';
+  row.append(title,time,details,detail);root.appendChild(row);
+ }
+}
+$('lookup-reference').addEventListener('click',async()=>{
+ const btn=$('lookup-reference');btn.disabled=true;
+ try{const reference=$('session-reference').value.trim().toUpperCase();const data=await invoke('lookup_reference',{session_reference:reference});renderAudit(data);}
+ catch(err){msg('staff-message',err.message,true);}finally{btn.disabled=false;}
+});
+$('list-invoice-events').addEventListener('click',async()=>{
+ const btn=$('list-invoice-events');btn.disabled=true;
+ try{const data=await invoke('list_events',{invoice_id:$('invoice').value});renderAudit({events:data.events||[]});}
+ catch(err){msg('staff-message',err.message,true);}finally{btn.disabled=false;}
+});
 init().catch(err=>msg('issue-message',err.message,true));
 })();
