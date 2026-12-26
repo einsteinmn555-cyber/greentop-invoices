@@ -89,6 +89,8 @@
       $('customer-content').hidden = false;
       $('captain-content').hidden = true;
       $('secure-watermark').textContent = 'نسخة خاصة بالمستلم • ' + viewed.session_reference;
+      const policyLink = document.querySelector('[data-customer-policy]');
+      if (policyLink) policyLink.hidden = viewed.invoice_type === 'subscription';
       await renderPdf(viewed.url, viewed.session_reference);
     }
   }
