@@ -118,6 +118,8 @@
     addRow(details, 'عدد الركاب', d.passengers);
     addRow(details, 'عدد الأطفال', d.children);
     addRow(details, 'عدد الحقائب', d.bags);
+    addRow(details, 'عدد الساعات', d.duration);
+    addRow(details, 'عدد الأيام / الوحدات', d.quantity);
     addRow(details, 'تفاصيل الخدمة', d.coverage);
     addRow(details, 'أيام التوصيل', d.days);
     addRow(details, 'توقيت الانطلاق', d.pickupTime);
