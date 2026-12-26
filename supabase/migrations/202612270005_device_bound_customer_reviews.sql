@@ -51,6 +51,14 @@ begin
         'captain_rating', v_review.captain_rating,
         'car_rating', v_review.car_rating,
         'booking_rating', v_review.booking_rating,
+        'extra_charge', v_review.extra_charge,
+        'extra_charge_details', v_review.extra_charge_details,
+        'off_platform_offer', v_review.off_platform_offer,
+        'off_platform_details', v_review.off_platform_details,
+        'use_again', v_review.use_again,
+        'recommend', v_review.recommend,
+        'discovery_source', v_review.discovery_source,
+        'notes', v_review.notes,
         'created_at', v_review.created_at
       )
     );
