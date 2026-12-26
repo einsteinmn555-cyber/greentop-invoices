@@ -144,6 +144,37 @@ Deno.serve(async request => {
       return reply({ success: true });
     }
 
+    if (action === 'deactivate_role') {
+      if (!isOwner) return reply({ error: 'unauthorized' }, 401);
+      const phone = body.phone;
+      const role = body.role;
+      if (!validPhone(phone) || !['captain', 'employee'].includes(role)) {
+        return reply({ error: 'invalid_role_assignment' }, 400);
+      }
+      const { error: roleError } = await db.from('invoice_security_role_assignments')
+        .update({ is_active: false, updated_at: new Date().toISOString() })
+        .eq('phone', phone).eq('role', role);
+      if (roleError) return reply({ error: 'role_deactivation_failed' }, 503);
+      const { data: sessions } = await db.from('invoice_security_access_sessions')
+        .select('id, invoice_id, session_reference').eq('recipient_phone', phone)
+        .eq('role', role).is('revoked_at', null);
+      await db.from('invoice_security_access_sessions')
+        .update({ revoked_at: new Date().toISOString() }).eq('recipient_phone', phone)
+        .eq('role', role).is('revoked_at', null);
+      if (sessions?.length) {
+        await db.from('invoice_security_access_events').insert(sessions.map(session => ({
+          invoice_id: session.invoice_id,
+          session_id: session.id,
+          role,
+          recipient_phone: phone,
+          event_type: 'session_revoked',
+          session_reference: session.session_reference,
+          detail: { reason: 'staff_role_deactivated' },
+        })));
+      }
+      return reply({ success: true, revoked_sessions: sessions?.length || 0 });
+    }
+
     if (action === 'issue_code') {
       if (!isOwner || !actor) return reply({ error: 'unauthorized' }, 401);
       const invoiceId = body.invoice_id;
