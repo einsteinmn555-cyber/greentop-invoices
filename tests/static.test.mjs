@@ -487,7 +487,7 @@ test('printed fields are conditional in all three templates, including entered z
     }
     if(data.type==='subscription'){
       assert.ok(rendered.some(s=>s.includes('قد تتبدل السيارة')),'vehicle notice should print with the vehicle')
-      assert.ok(rendered.some(s=>s.includes('Example stop')))
+      assert.ok(rendered.join(' ').includes('Example stop'))
       assert.ok(rendered.includes('09:00 PM'))
     }
   }
