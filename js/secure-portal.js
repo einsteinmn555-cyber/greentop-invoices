@@ -107,13 +107,31 @@
       box.className = 'paid-alert';
       box.textContent = 'مدفوع بالكامل — ممنوع التحصيل / PAID IN FULL — DO NOT COLLECT';
       payment.appendChild(box);
-    } else if ((status === 'partial' || status === 'unpaid') && Number.isFinite(amount) && amount >= 0 &&
-               Number.isFinite(paid) && paid >= 0 && (status !== 'partial' || paid <= amount)) {
-      const due = status === 'partial' ? amount - paid : amount;
+    } else if (
+      status === 'unpaid' && d.amount !== undefined && d.amount !== null && String(d.amount).trim() !== '' &&
+      Number.isFinite(amount) && amount >= 0
+    ) {
+      const due = amount;
       const box = document.createElement('div');
       box.className = 'collect-alert';
       const label = document.createElement('span');
       label.textContent = status === 'partial' ? 'المبلغ المتبقي للتحصيل' : 'المبلغ الكامل الواجب تحصيله';
+      const value = document.createElement('strong');
+      value.textContent = due.toFixed(3) + ' د.ك';
+      const instruction = document.createElement('span');
+      instruction.textContent = 'يُمنع بدء الرحلة قبل تحصيل المبلغ المستحق بالكامل. Do not start the trip until the outstanding amount is collected in full.';
+      box.append(label, value, instruction);
+      payment.appendChild(box);
+    } else if (
+      status === 'partial' && d.amount !== undefined && d.amount !== null && String(d.amount).trim() !== '' &&
+      d.paid !== undefined && d.paid !== null && String(d.paid).trim() !== '' &&
+      Number.isFinite(amount) && amount >= 0 && Number.isFinite(paid) && paid >= 0 && paid <= amount
+    ) {
+      const due = amount - paid;
+      const box = document.createElement('div');
+      box.className = 'collect-alert';
+      const label = document.createElement('span');
+      label.textContent = 'المبلغ المتبقي للتحصيل';
       const value = document.createElement('strong');
       value.textContent = due.toFixed(3) + ' د.ك';
       const instruction = document.createElement('span');
