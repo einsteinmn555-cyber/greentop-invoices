@@ -52,7 +52,7 @@ function renderAudit(data){
   const row=document.createElement('div');row.style.cssText='border-top:1px solid #34513d;padding:10px 0;line-height:1.8';
   const title=document.createElement('strong');title.textContent=event.event_type+' — '+(event.role||'غير محدد');
   const time=document.createElement('div');time.className='hint';time.textContent=new Date(event.created_at).toLocaleString('ar-KW',{timeZone:'Asia/Kuwait'});
-  const details=document.createElement('div');details.className='hint';details.textContent='الجهاز: '+(event.device_id_hash||'غير متاح')+' | المتصفح: '+(event.user_agent||'غير متاح');
+  const details=document.createElement('div');details.className='hint';details.textContent='الهاتف: '+(event.recipient_phone||'غير متاح')+' | الجهاز: '+(event.device_id_hash||'غير متاح')+' | المتصفح: '+(event.user_agent||'غير متاح');
   const detail=document.createElement('div');detail.className='hint';detail.textContent=event.detail?JSON.stringify(event.detail):'';
   row.append(title,time,details,detail);root.appendChild(row);
  }
