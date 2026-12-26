@@ -181,7 +181,7 @@ Deno.serve(async request => {
       const phone = body.phone;
       const role = body.role;
       const code = safeText(body.code, 8);
-      if (!validUuid(invoiceId) || !validPhone(phone) ||
+      if (!validUuid(invoiceId) || !validPhone(phone) || !deviceRaw ||
           !['customer', 'captain', 'employee'].includes(role) || !/^\d{8}$/.test(code)) {
         return reply({ error: 'invalid_code' }, 400);
       }
