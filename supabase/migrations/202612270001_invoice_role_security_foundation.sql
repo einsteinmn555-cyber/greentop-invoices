@@ -52,6 +52,7 @@ create table if not exists invoice_security.access_codes (
   recipient_role text not null check (recipient_role in ('customer', 'captain', 'employee')),
   code_hash text not null check (code_hash ~ '^[a-f0-9]{64}$'),
   reason text not null check (char_length(trim(reason)) between 2 and 300),
+  session_minutes smallint not null check (session_minutes between 1 and 1440),
   expires_at timestamptz not null,
   attempts smallint not null default 0 check (attempts between 0 and 10),
   max_attempts smallint not null default 5 check (max_attempts between 1 and 10),
