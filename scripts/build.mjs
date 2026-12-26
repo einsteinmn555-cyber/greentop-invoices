@@ -10,6 +10,8 @@ const pdfjsOutput = join(output, 'vendor', 'pdfjs', '5.4.624')
 const files = [
   'index.html',
   'admin.html',
+  'secure.html',
+  'security-admin.html',
   'config.js',
   '_headers',
   '_redirects',
