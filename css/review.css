@@ -670,3 +670,5 @@ select:focus {
 @media (max-width: 370px) {
   .review-hero .hero-company { display: block; }
 }
+
+.review-summary{margin:18px auto;padding:14px;border:1px solid #c8dccd;border-radius:12px;background:#f4faf5;color:#214b31;max-width:520px;text-align:right;line-height:1.9}.review-summary strong{display:block;font-size:14px}.review-summary span{display:block;color:#365c43;font-size:13px}
