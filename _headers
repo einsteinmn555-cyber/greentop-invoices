@@ -15,6 +15,12 @@
 /admin.html
   Cache-Control: no-store, max-age=0
 
+/secure.html
+  Cache-Control: no-store, max-age=0
+
+/security-admin.html
+  Cache-Control: no-store, max-age=0
+
 /review/*
   Cache-Control: no-store, max-age=0
 
