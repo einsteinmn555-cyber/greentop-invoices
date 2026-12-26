@@ -31,10 +31,7 @@ create trigger mark_new_invoice_role_security
 before insert on public.invoices
 for each row execute function public.mark_new_invoice_role_security();
 
-create schema if not exists invoice_security;
-revoke all on schema invoice_security from public, anon, authenticated;
-
-create table if not exists invoice_security.role_assignments (
+create table if not exists public.invoice_security_role_assignments (
   user_id uuid primary key references auth.users(id) on delete cascade,
   role text not null check (role in ('captain', 'employee')),
   display_name text not null check (char_length(trim(display_name)) between 1 and 120),
@@ -46,7 +43,7 @@ create table if not exists invoice_security.role_assignments (
   constraint role_assignments_role_phone_unique unique (role, phone)
 );
 
-create table if not exists invoice_security.access_codes (
+create table if not exists public.invoice_security_access_codes (
   id uuid primary key default gen_random_uuid(),
   invoice_id uuid not null references public.invoices(id) on delete cascade,
   recipient_phone text not null check (recipient_phone ~ '^965[0-9]{8}$'),
@@ -64,11 +61,11 @@ create table if not exists invoice_security.access_codes (
 );
 
 create index if not exists access_codes_invoice_created_idx
-  on invoice_security.access_codes (invoice_id, created_at desc);
+  on public.invoice_security_access_codes (invoice_id, created_at desc);
 create index if not exists access_codes_phone_created_idx
-  on invoice_security.access_codes (recipient_phone, created_at desc);
+  on public.invoice_security_access_codes (recipient_phone, created_at desc);
 
-create table if not exists invoice_security.access_sessions (
+create table if not exists public.invoice_security_access_sessions (
   id uuid primary key default gen_random_uuid(),
   invoice_id uuid not null references public.invoices(id) on delete cascade,
   role text not null check (role in ('customer', 'captain', 'employee', 'owner')),
@@ -89,15 +86,15 @@ create table if not exists invoice_security.access_sessions (
 );
 
 create index if not exists access_sessions_invoice_created_idx
-  on invoice_security.access_sessions (invoice_id, created_at desc);
+  on public.invoice_security_access_sessions (invoice_id, created_at desc);
 create index if not exists access_sessions_expiry_idx
-  on invoice_security.access_sessions (expires_at)
+  on public.invoice_security_access_sessions (expires_at)
   where revoked_at is null;
 
-create table if not exists invoice_security.access_events (
+create table if not exists public.invoice_security_access_events (
   id uuid primary key default gen_random_uuid(),
   invoice_id uuid references public.invoices(id) on delete set null,
-  session_id uuid references invoice_security.access_sessions(id) on delete set null,
+  session_id uuid references public.invoice_security_access_sessions(id) on delete set null,
   role text check (role in ('customer', 'captain', 'employee', 'owner', 'unknown')),
   actor_user_id uuid references auth.users(id) on delete set null,
   event_type text not null check (event_type in (
@@ -113,37 +110,39 @@ create table if not exists invoice_security.access_events (
 );
 
 create index if not exists access_events_invoice_created_idx
-  on invoice_security.access_events (invoice_id, created_at desc);
+  on public.invoice_security_access_events (invoice_id, created_at desc);
 create index if not exists access_events_reference_idx
-  on invoice_security.access_events (session_reference)
+  on public.invoice_security_access_events (session_reference)
   where session_reference is not null;
 create index if not exists access_events_created_idx
-  on invoice_security.access_events (created_at desc);
+  on public.invoice_security_access_events (created_at desc);
 
-alter table invoice_security.role_assignments enable row level security;
-alter table invoice_security.role_assignments force row level security;
-alter table invoice_security.access_codes enable row level security;
-alter table invoice_security.access_codes force row level security;
-alter table invoice_security.access_sessions enable row level security;
-alter table invoice_security.access_sessions force row level security;
-alter table invoice_security.access_events enable row level security;
-alter table invoice_security.access_events force row level security;
+alter table public.invoice_security_role_assignments enable row level security;
+alter table public.invoice_security_role_assignments force row level security;
+alter table public.invoice_security_access_codes enable row level security;
+alter table public.invoice_security_access_codes force row level security;
+alter table public.invoice_security_access_sessions enable row level security;
+alter table public.invoice_security_access_sessions force row level security;
+alter table public.invoice_security_access_events enable row level security;
+alter table public.invoice_security_access_events force row level security;
 
-revoke all on all tables in schema invoice_security from public, anon, authenticated;
-revoke all on all sequences in schema invoice_security from public, anon, authenticated;
-
-grant usage on schema invoice_security to service_role;
-grant all on all tables in schema invoice_security to service_role;
-grant all on all sequences in schema invoice_security to service_role;
+revoke all on public.invoice_security_role_assignments, public.invoice_security_access_codes,
+  public.invoice_security_access_sessions, public.invoice_security_access_events
+  from public, anon, authenticated;
+grant all on public.invoice_security_role_assignments, public.invoice_security_access_codes,
+  public.invoice_security_access_sessions, public.invoice_security_access_events
+  to service_role;
 
 comment on column public.invoices.security_mode is
   'legacy preserves existing customer links; role_v1 is reserved for the new role-based access flow.';
-comment on schema invoice_security is
-  'Private server-only role assignments, one-time codes, sessions, and audit events. Never expose through the Data API.';
+comment on table public.invoice_security_role_assignments is 'Server-only staff role assignments. No direct client grants.';
+comment on table public.invoice_security_access_codes is 'Server-only one-time code hashes. Plaintext codes are never stored.';
+comment on table public.invoice_security_access_sessions is 'Server-only hashed access sessions and references.';
+comment on table public.invoice_security_access_events is 'Server-only audit events for invoice access.';
 
 
 -- Atomic, row-locked code redemption prevents two devices consuming one code.
-create or replace function invoice_security.consume_access_code(
+create or replace function public.consume_invoice_access_code(
   p_invoice_id uuid,
   p_phone text,
   p_role text,
@@ -155,10 +154,10 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_code invoice_security.access_codes%rowtype;
+  v_code public.invoice_security_access_codes%rowtype;
 begin
   select * into v_code
-  from invoice_security.access_codes
+  from public.invoice_security_access_codes
   where invoice_id = p_invoice_id
     and recipient_phone = p_phone
     and recipient_role = p_role
@@ -184,14 +183,14 @@ begin
   end if;
 
   if v_code.code_hash <> p_code_hash then
-    update invoice_security.access_codes
+    update public.invoice_security_access_codes
     set attempts = attempts + 1
     where id = v_code.id;
     return query select 'invalid'::text, null::smallint, v_code.id, v_code.issued_by;
     return;
   end if;
 
-  update invoice_security.access_codes
+  update public.invoice_security_access_codes
   set consumed_at = now()
   where id = v_code.id;
 
