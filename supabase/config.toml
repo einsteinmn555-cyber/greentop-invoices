@@ -1,3 +1,5 @@
 [functions.get-invoice-url]
 verify_jwt = false
 
+[functions.secure-invoice-access]
+verify_jwt = false
