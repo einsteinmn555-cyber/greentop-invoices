@@ -239,7 +239,7 @@ Deno.serve(async request => {
         if (!assignment) return reply({ error: 'role_not_authorized' }, 403);
       }
 
-      const codeHash = await sha256(code);
+      const codeHash = await codeHmac(code, serviceKey);
       const { data: consumed, error: consumeError } = await db
         .rpc('consume_invoice_access_code', {
           p_invoice_id: invoiceId,
