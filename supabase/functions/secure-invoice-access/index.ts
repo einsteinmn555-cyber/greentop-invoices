@@ -137,17 +137,17 @@ Deno.serve(async request => {
         if (!source) return reply({ error: 'captain_data_not_available' }, 409);
       }
 
-      const { error: revokeError } = await db.from('invoice_security_access_codes')
-        .update({ revoked_at: new Date().toISOString() })
-        .eq('invoice_id', invoiceId).eq('recipient_phone', phone).eq('recipient_role', role)
-        .is('consumed_at', null).is('revoked_at', null);
-      if (revokeError) return reply({ error: 'code_issue_failed' }, 503);
-
       const { count: recentCodes } = await db.from('invoice_security_access_codes')
         .select('id', { count: 'exact', head: true })
         .eq('invoice_id', invoiceId).eq('recipient_phone', phone)
         .gte('created_at', new Date(Date.now() - 5 * 60_000).toISOString());
       if ((recentCodes || 0) >= 5) return reply({ error: 'code_rate_limited' }, 429);
+
+      const { error: revokeError } = await db.from('invoice_security_access_codes')
+        .update({ revoked_at: new Date().toISOString() })
+        .eq('invoice_id', invoiceId).eq('recipient_phone', phone).eq('recipient_role', role)
+        .is('consumed_at', null).is('revoked_at', null);
+      if (revokeError) return reply({ error: 'code_issue_failed' }, 503);
 
       const code = randomDigits(8);
       const codeHash = await sha256(code);
