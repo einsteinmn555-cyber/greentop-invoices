@@ -500,10 +500,12 @@ Deno.serve(async request => {
         user_agent: userAgent,
         detail: { owner_preview: session.is_owner_preview, preview_role: session.preview_role || null },
       });
+      const reviewUrl = new URL('/review', 'https://greentop-invoices.pages.dev');
+      reviewUrl.searchParams.set('invoice', session.invoice_id);
       return reply({
         success: true,
         url: signed.signedUrl,
-        ...(effectiveRole === 'customer' ? { invoice_number: invoice.invoice_number } : {}),
+        ...(effectiveRole === 'customer' ? { invoice_number: invoice.invoice_number, review_url: reviewUrl.toString() } : {}),
         invoice_type: invoice.notes === 'قالب subscription' ? 'subscription'
           : invoice.notes === 'قالب trip' ? 'trip'
           : invoice.notes === 'قالب rental' ? 'rental' : null,
