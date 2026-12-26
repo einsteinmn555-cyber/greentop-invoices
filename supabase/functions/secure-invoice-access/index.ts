@@ -423,7 +423,6 @@ Deno.serve(async request => {
         });
         return reply({
           success: true,
-          invoice_number: invoice.invoice_number,
           role: effectiveRole,
           session_reference: session.session_reference,
           expires_in: 300,
@@ -440,7 +439,18 @@ Deno.serve(async request => {
         if (sourceError || !source?.payload || typeof source.payload !== 'object') {
           return reply({ error: 'captain_data_not_available' }, 409);
         }
-        captainData = source.payload as Record<string, unknown>;
+        const sourceData = source.payload as Record<string, unknown>;
+        const captainFields = [
+          'type', 'rentalKind', 'subscriptionKind', 'pickup', 'destination', 'stops',
+          'start', 'end', 'time', 'endTime', 'passengers', 'children', 'bags',
+          'vehicle', 'coverage', 'days', 'pickupTime', 'destinationTime',
+          'amount', 'paid', 'status', 'payment', 'notes',
+        ];
+        captainData = Object.fromEntries(
+          captainFields
+            .filter(key => sourceData[key] !== undefined && sourceData[key] !== null && sourceData[key] !== '')
+            .map(key => [key, sourceData[key]]),
+        );
       }
 
       await db.from('invoice_security_access_sessions')
@@ -459,7 +469,7 @@ Deno.serve(async request => {
       return reply({
         success: true,
         url: signed.signedUrl,
-        invoice_number: invoice.invoice_number,
+        ...(effectiveRole === 'customer' ? { invoice_number: invoice.invoice_number } : {}),
         invoice_type: invoice.notes === 'قالب subscription' ? 'subscription'
           : invoice.notes === 'قالب trip' ? 'trip'
           : invoice.notes === 'قالب rental' ? 'rental' : null,
