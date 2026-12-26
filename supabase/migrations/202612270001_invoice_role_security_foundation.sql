@@ -198,7 +198,7 @@ begin
 end;
 $$;
 
-revoke all on function invoice_security.consume_access_code(uuid, text, text, text)
+revoke all on function public.consume_invoice_access_code(uuid, text, text, text)
   from public, anon, authenticated;
-grant execute on function invoice_security.consume_access_code(uuid, text, text, text)
+grant execute on function public.consume_invoice_access_code(uuid, text, text, text)
   to service_role;
