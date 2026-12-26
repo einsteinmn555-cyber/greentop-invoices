@@ -80,11 +80,11 @@ Deno.serve(async request => {
   try {
     if (action === 'assign_role') {
       if (!isOwner || !actor) return reply({ error: 'unauthorized' }, 401);
-      const userId = body.user_id;
+      const userId = body.user_id ? body.user_id : null;
       const role = body.role;
       const name = safeText(body.display_name, 120);
       const phone = body.phone;
-      if (!validUuid(userId) || !['captain', 'employee'].includes(role) ||
+      if ((userId !== null && !validUuid(userId)) || !['captain', 'employee'].includes(role) ||
           name.length < 1 || !validPhone(phone)) {
         return reply({ error: 'invalid_role_assignment' }, 400);
       }
@@ -96,7 +96,7 @@ Deno.serve(async request => {
         is_active: true,
         created_by: actor.id,
         updated_at: new Date().toISOString(),
-      }, { onConflict: 'user_id' });
+      }, { onConflict: 'role,phone' });
       if (error) {
         console.error('Role assignment failed:', error.code || 'database_error');
         return reply({ error: 'role_assignment_failed' }, 503);
