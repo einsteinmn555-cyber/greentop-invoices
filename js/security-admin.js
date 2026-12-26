@@ -8,7 +8,7 @@ sessionStorage.setItem('gt-secure-device',deviceId);
 const $=id=>document.getElementById(id);
 let accessToken='';
 function msg(id,text,error=false){const el=$(id);el.textContent=text;el.classList.toggle('is-error',error);}
-function phone(v){const d=String(v||'').replace(/\D/g,'');return /^[0-9]{8}$/.test(d)?'965'+d:/^965[0-9]{8}$/.test(d)?d:'';}
+function phone(v){const d=String(v||'').replace(/[٠-٩]/g,n=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(n))).replace(/[۰-۹]/g,n=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(n))).replace(/\D/g,'');return /^[0-9]{8}$/.test(d)?'965'+d:/^965[0-9]{8}$/.test(d)?d:'';}
 async function invoke(action,data){const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json',apikey:config.SUPABASE_ANON_KEY,Authorization:'Bearer '+accessToken},body:JSON.stringify({action,device_id:deviceId,...data}),cache:'no-store',credentials:'omit'});const b=await r.json().catch(()=>({}));if(!r.ok)throw Error(b.error||'تعذّر تنفيذ الطلب.');return b;}
 async function init(){
  if(!client||!config.SUPABASE_URL||!config.SUPABASE_ANON_KEY){document.body.textContent='إعدادات الدخول غير متاحة.';return;}
