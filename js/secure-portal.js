@@ -39,7 +39,7 @@
   }
 
   function normalizePhone(value) {
-    const digits = String(value || '').replace(/\D/g, '');
+    const digits = String(value || '').replace(/[٠-٩]/g, n => String('٠١٢٣٤٥٦٧٨٩'.indexOf(n))).replace(/[۰-۹]/g, n => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(n))).replace(/\D/g, '');
     if (/^[0-9]{8}$/.test(digits)) return '965' + digits;
     if (/^965[0-9]{8}$/.test(digits)) return digits;
     return '';
