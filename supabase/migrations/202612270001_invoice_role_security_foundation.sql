@@ -101,6 +101,112 @@ create table if not exists public.invoice_security_access_events (
   session_id uuid references public.invoice_security_access_sessions(id) on delete set null,
   role text check (role in ('customer', 'captain', 'employee', 'owner', 'unknown')),
   actor_user_id uuid references auth.users(id) on delete set null,
+  recipient_phone text check (recipient_phone is null or recipient_phone ~ '^965[0-9]{8} text not null check (event_type in (
+    'code_issued', 'code_rejected', 'code_redeemed', 'session_created',
+    'invoice_viewed', 'session_expired', 'session_revoked', 'owner_preview'
+  )),
+  session_reference text,
+  device_id_hash text,
+  user_agent text,
+  detail jsonb not null default '{}'::jsonb
+    check (octet_length(detail::text) <= 2000),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists access_events_invoice_created_idx
+  on public.invoice_security_access_events (invoice_id, created_at desc);
+create index if not exists access_events_reference_idx
+  on public.invoice_security_access_events (session_reference)
+  where session_reference is not null;
+create index if not exists access_events_created_idx
+  on public.invoice_security_access_events (created_at desc);
+
+alter table public.invoice_security_role_assignments enable row level security;
+alter table public.invoice_security_role_assignments force row level security;
+alter table public.invoice_security_access_codes enable row level security;
+alter table public.invoice_security_access_codes force row level security;
+alter table public.invoice_security_access_sessions enable row level security;
+alter table public.invoice_security_access_sessions force row level security;
+alter table public.invoice_security_access_events enable row level security;
+alter table public.invoice_security_access_events force row level security;
+
+revoke all on public.invoice_security_role_assignments, public.invoice_security_access_codes,
+  public.invoice_security_access_sessions, public.invoice_security_access_events
+  from public, anon, authenticated;
+grant all on public.invoice_security_role_assignments, public.invoice_security_access_codes,
+  public.invoice_security_access_sessions, public.invoice_security_access_events
+  to service_role;
+
+comment on column public.invoices.security_mode is
+  'legacy preserves existing customer links; role_v1 is reserved for the new role-based access flow.';
+comment on table public.invoice_security_role_assignments is 'Server-only staff role assignments. No direct client grants.';
+comment on table public.invoice_security_access_codes is 'Server-only one-time code hashes. Plaintext codes are never stored.';
+comment on table public.invoice_security_access_sessions is 'Server-only hashed access sessions and references.';
+comment on table public.invoice_security_access_events is 'Server-only audit events for invoice access.';
+
+
+-- Atomic, row-locked code redemption prevents two devices consuming one code.
+create or replace function public.consume_invoice_access_code(
+  p_invoice_id uuid,
+  p_phone text,
+  p_role text,
+  p_code_hash text
+)
+returns table(status text, session_minutes smallint, code_id uuid, issued_by uuid)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_code public.invoice_security_access_codes%rowtype;
+begin
+  select * into v_code
+  from public.invoice_security_access_codes
+  where invoice_id = p_invoice_id
+    and recipient_phone = p_phone
+    and recipient_role = p_role
+    and revoked_at is null
+    and consumed_at is null
+  order by created_at desc
+  limit 1
+  for update;
+
+  if not found then
+    return query select 'not_found'::text, null::smallint, null::uuid, null::uuid;
+    return;
+  end if;
+
+  if v_code.expires_at <= now() then
+    return query select 'expired'::text, null::smallint, v_code.id, v_code.issued_by;
+    return;
+  end if;
+
+  if v_code.attempts >= v_code.max_attempts then
+    return query select 'locked'::text, null::smallint, v_code.id, v_code.issued_by;
+    return;
+  end if;
+
+  if v_code.code_hash <> p_code_hash then
+    update public.invoice_security_access_codes
+    set attempts = attempts + 1
+    where id = v_code.id;
+    return query select 'invalid'::text, null::smallint, v_code.id, v_code.issued_by;
+    return;
+  end if;
+
+  update public.invoice_security_access_codes
+  set consumed_at = now()
+  where id = v_code.id;
+
+  return query select 'success'::text, v_code.session_minutes, v_code.id, v_code.issued_by;
+end;
+$$;
+
+revoke all on function public.consume_invoice_access_code(uuid, text, text, text)
+  from public, anon, authenticated;
+grant execute on function public.consume_invoice_access_code(uuid, text, text, text)
+  to service_role;
+),
   event_type text not null check (event_type in (
     'code_issued', 'code_rejected', 'code_redeemed', 'session_created',
     'invoice_viewed', 'session_expired', 'session_revoked', 'owner_preview'
