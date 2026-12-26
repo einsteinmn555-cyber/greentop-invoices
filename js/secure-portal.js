@@ -5,7 +5,7 @@
   const endpoint = config.SUPABASE_URL ? config.SUPABASE_URL + '/functions/v1/secure-invoice-access' : '';
   const params = new URLSearchParams(location.search);
   const invoiceId = (params.get('invoice') || '').trim();
-  const previewToken = (params.get('preview') || '').trim();
+  const previewToken = params.get('preview') === '1' ? (sessionStorage.getItem('gt-secure-preview') || '').trim() : '';
   const previewDevice = (params.get('device') || '').trim();
   const login = $('secure-login'), result = $('secure-result'), form = $('secure-form');
   const message = $('secure-message'), submit = $('secure-submit');
@@ -271,6 +271,7 @@
       });
     } catch (_) {}
     sessionStorage.removeItem('gt-secure-session');
+    sessionStorage.removeItem('gt-secure-preview');
   }
 
   form.addEventListener('submit', async event => {
@@ -320,6 +321,7 @@
     const body = JSON.stringify({ action: 'close', session_token: sessionToken, device_id: deviceId });
     navigator.sendBeacon(endpoint, new Blob([body], { type: 'application/json' }));
     sessionStorage.removeItem('gt-secure-session');
+    sessionStorage.removeItem('gt-secure-preview');
   });
 
   if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(previewDevice)) {
