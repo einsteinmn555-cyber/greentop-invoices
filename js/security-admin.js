@@ -15,6 +15,7 @@ async function init(){
  const {data:{session}}=await client.auth.getSession();
  if(!session){location.replace('/admin.html');return;}
  const {data:{user}}=await client.auth.getUser();
+ if(user?.user_metadata?.must_change_password===true){location.replace('/admin.html');return;}
  if(user?.email?.toLowerCase()!=='info@greentaxikw.com'){document.body.textContent='غير مصرح بالدخول.';return;}
  accessToken=session.access_token;
  const {data,error}=await client.from('invoices').select('id,invoice_number,security_mode,is_enabled').eq('security_mode','role_v1').eq('is_enabled',true).order('created_at',{ascending:false});
@@ -60,6 +61,11 @@ function renderAudit(data){
 $('lookup-reference').addEventListener('click',async()=>{
  const btn=$('lookup-reference');btn.disabled=true;
  try{const reference=$('session-reference').value.trim().toUpperCase();const data=await invoke('lookup_reference',{session_reference:reference});renderAudit(data);}
+ catch(err){msg('staff-message',err.message,true);}finally{btn.disabled=false;}
+});
+$('staff-disable-button').addEventListener('click',async()=>{
+ const btn=$('staff-disable-button');btn.disabled=true;msg('staff-message','');
+ try{const p=phone($('staff-phone').value);if(!p)throw Error('أدخل رقم الهاتف المسجل أولًا.');const result=await invoke('deactivate_role',{role:$('staff-role').value,phone:p});msg('staff-message','تم إيقاف الصلاحية وإغلاق '+result.revoked_sessions+' جلسة نشطة.');}
  catch(err){msg('staff-message',err.message,true);}finally{btn.disabled=false;}
 });
 $('preview-role-button').addEventListener('click',async()=>{
