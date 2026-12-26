@@ -927,3 +927,10 @@ test('Kuwait portal skyline preserves the approved artwork and uses local respon
   assert.match(css,/prefers-reduced-motion: reduce[\s\S]*?\.skyline-spark, \.skyline-beacon, \.skyline-flag \{ animation: none !important/)
   assert.match(header,/style-src 'self';/)
 })
+
+test('clock face exposes separate hour, colon, minute and temperature nodes', async () => {
+  const html = await read('index.html')
+  assert.match(html, /<text id="kw-time"[^<>]*>\s*<tspan id="kw-hours">--<\/tspan>\s*<tspan id="kw-colon">:<\/tspan>\s*<tspan id="kw-minutes">--<\/tspan>\s*<\/text>/)
+  assert.match(html, /<text id="kw-temp"[^<>]*>[^<]*<\/text>/)
+  assert.match(html, /<script src="\/js\/kuwait-clock.js" defer>/)
+})
