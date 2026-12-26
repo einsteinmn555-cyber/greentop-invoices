@@ -88,7 +88,7 @@ Deno.serve(async request => {
           name.length < 1 || !validPhone(phone)) {
         return reply({ error: 'invalid_role_assignment' }, 400);
       }
-      const { error } = await db.schema('invoice_security').from('role_assignments').upsert({
+      const { error } = await db.from('invoice_security_role_assignments').upsert({
         user_id: userId,
         role,
         display_name: name,
@@ -127,18 +127,18 @@ Deno.serve(async request => {
       }
 
       if (role === 'captain' || role === 'employee') {
-        const { data: assignment } = await db.schema('invoice_security').from('role_assignments')
+        const { data: assignment } = await db.from('invoice_security_role_assignments')
           .select('user_id').eq('phone', phone).eq('role', role).eq('is_active', true).maybeSingle();
         if (!assignment) return reply({ error: 'recipient_role_not_assigned' }, 403);
       }
 
-      const { error: revokeError } = await db.schema('invoice_security').from('access_codes')
+      const { error: revokeError } = await db.from('invoice_security_access_codes')
         .update({ revoked_at: new Date().toISOString() })
         .eq('invoice_id', invoiceId).eq('recipient_phone', phone).eq('recipient_role', role)
         .is('consumed_at', null).is('revoked_at', null);
       if (revokeError) return reply({ error: 'code_issue_failed' }, 503);
 
-      const { count: recentCodes } = await db.schema('invoice_security').from('access_codes')
+      const { count: recentCodes } = await db.from('invoice_security_access_codes')
         .select('id', { count: 'exact', head: true })
         .eq('invoice_id', invoiceId).eq('recipient_phone', phone)
         .gte('created_at', new Date(Date.now() - 5 * 60_000).toISOString());
@@ -148,7 +148,7 @@ Deno.serve(async request => {
       const codeHash = await sha256(code);
       const now = Date.now();
       const expiresAt = new Date(now + codeMinutes * 60_000).toISOString();
-      const { data: inserted, error: insertError } = await db.schema('invoice_security').from('access_codes')
+      const { data: inserted, error: insertError } = await db.from('invoice_security_access_codes')
         .insert({
           invoice_id: invoiceId,
           recipient_phone: phone,
@@ -161,7 +161,7 @@ Deno.serve(async request => {
         }).select('id').single();
       if (insertError) return reply({ error: 'code_issue_failed' }, 503);
 
-      await db.schema('invoice_security').from('access_events').insert({
+      await db.from('invoice_security_access_events').insert({
         invoice_id: invoiceId,
         role,
         actor_user_id: actor.id,
@@ -189,14 +189,14 @@ Deno.serve(async request => {
       }
 
       if (role === 'captain' || role === 'employee') {
-        const { data: assignment } = await db.schema('invoice_security').from('role_assignments')
+        const { data: assignment } = await db.from('invoice_security_role_assignments')
           .select('user_id').eq('phone', phone).eq('role', role).eq('is_active', true).maybeSingle();
         if (!assignment) return reply({ error: 'role_not_authorized' }, 403);
       }
 
       const codeHash = await sha256(code);
-      const { data: consumed, error: consumeError } = await db.schema('invoice_security')
-        .rpc('consume_access_code', {
+      const { data: consumed, error: consumeError } = await db
+        .rpc('consume_invoice_access_code', {
           p_invoice_id: invoiceId,
           p_phone: phone,
           p_role: role,
@@ -205,7 +205,7 @@ Deno.serve(async request => {
       if (consumeError) return reply({ error: 'verification_unavailable' }, 503);
       const result = Array.isArray(consumed) ? consumed[0] : consumed;
       if (result?.status !== 'success') {
-        await db.schema('invoice_security').from('access_events').insert({
+        await db.from('invoice_security_access_events').insert({
           invoice_id: invoiceId,
           role,
           event_type: 'code_rejected',
@@ -220,7 +220,7 @@ Deno.serve(async request => {
       const sessionReference = 'GT-' + randomHex(4).toUpperCase();
       const tokenHash = await sha256(sessionToken);
       const expiresAt = new Date(Date.now() + Number(result.session_minutes) * 60_000).toISOString();
-      const { data: session, error: sessionError } = await db.schema('invoice_security').from('access_sessions')
+      const { data: session, error: sessionError } = await db.from('invoice_security_access_sessions')
         .insert({
           invoice_id: invoiceId,
           role,
@@ -233,7 +233,7 @@ Deno.serve(async request => {
         }).select('id').single();
       if (sessionError) return reply({ error: 'session_creation_failed' }, 503);
 
-      await db.schema('invoice_security').from('access_events').insert({
+      await db.from('invoice_security_access_events').insert({
         invoice_id: invoiceId,
         session_id: session.id,
         role,
@@ -261,7 +261,7 @@ Deno.serve(async request => {
       }
       const sessionToken = randomHex(32);
       const sessionReference = 'GT-PREVIEW-' + randomHex(3).toUpperCase();
-      const { data: session, error } = await db.schema('invoice_security').from('access_sessions').insert({
+      const { data: session, error } = await db.from('invoice_security_access_sessions').insert({
         invoice_id: invoiceId,
         role: 'owner',
         preview_role: previewRole,
@@ -273,7 +273,7 @@ Deno.serve(async request => {
         expires_at: new Date(Date.now() + sessionMinutes * 60_000).toISOString(),
       }).select('id, expires_at').single();
       if (error) return reply({ error: 'preview_creation_failed' }, 503);
-      await db.schema('invoice_security').from('access_events').insert({
+      await db.from('invoice_security_access_events').insert({
         invoice_id: invoiceId,
         session_id: session.id,
         role: 'owner',
@@ -288,7 +288,7 @@ Deno.serve(async request => {
     if (action === 'view') {
       const token = safeText(body.session_token, 128);
       if (!/^[a-f0-9]{64}$/.test(token)) return reply({ error: 'invalid_session' }, 401);
-      const { data: session, error: sessionError } = await db.schema('invoice_security').from('access_sessions')
+      const { data: session, error: sessionError } = await db.from('invoice_security_access_sessions')
         .select('id, invoice_id, role, preview_role, is_owner_preview, session_reference, device_id_hash, expires_at, revoked_at')
         .eq('session_token_hash', await sha256(token)).maybeSingle();
       if (sessionError || !session || session.revoked_at || new Date(session.expires_at).getTime() <= Date.now() || !deviceHash || session.device_id_hash !== deviceHash) {
@@ -304,9 +304,9 @@ Deno.serve(async request => {
         .createSignedUrl(invoice.file_path, 300);
       if (signedError || !signed?.signedUrl) return reply({ error: 'document_unavailable' }, 503);
 
-      await db.schema('invoice_security').from('access_sessions')
+      await db.from('invoice_security_access_sessions')
         .update({ last_seen_at: new Date().toISOString() }).eq('id', session.id);
-      await db.schema('invoice_security').from('access_events').insert({
+      await db.from('invoice_security_access_events').insert({
         invoice_id: session.invoice_id,
         session_id: session.id,
         role: session.role,
@@ -332,12 +332,12 @@ Deno.serve(async request => {
     if (action === 'close') {
       const token = safeText(body.session_token, 128);
       if (!/^[a-f0-9]{64}$/.test(token) || !deviceHash) return reply({ error: 'invalid_session' }, 401);
-      const { data: session } = await db.schema('invoice_security').from('access_sessions')
+      const { data: session } = await db.from('invoice_security_access_sessions')
         .select('id, invoice_id, role, session_reference, device_id_hash').eq('session_token_hash', await sha256(token)).maybeSingle();
       if (!session || session.device_id_hash !== deviceHash) return reply({ success: true });
-      await db.schema('invoice_security').from('access_sessions')
+      await db.from('invoice_security_access_sessions')
         .update({ revoked_at: new Date().toISOString() }).eq('id', session.id).is('revoked_at', null);
-      await db.schema('invoice_security').from('access_events').insert({
+      await db.from('invoice_security_access_events').insert({
         invoice_id: session.invoice_id,
         session_id: session.id,
         role: session.role,
