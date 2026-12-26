@@ -38,6 +38,14 @@
     </form>
     <p id="staff-message" class="message" role="status"></p>
   </section>
+  <section class="card">
+    <h2>سجل المشاهدات ومحاولات الدخول</h2>
+    <p class="hint">ابحث بالرقم المرجعي الظاهر على نسخة المستلم، أو اعرض آخر الأحداث المسجلة لفاتورة محددة.</p>
+    <label for="session-reference">الرقم المرجعي</label><input id="session-reference" dir="ltr" placeholder="GT-XXXXXXXX">
+    <button id="lookup-reference" type="button">بحث بالرقم المرجعي</button>
+    <button id="list-invoice-events" type="button">عرض آخر أحداث الفاتورة المختارة</button>
+    <div id="log-output" class="output" hidden></div>
+  </section>
 </main>
 <script src="/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.8/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
