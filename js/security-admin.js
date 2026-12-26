@@ -3,11 +3,13 @@
 const config=window.GREENTOP_CONFIG||{};
 const client=window.supabase?.createClient(config.SUPABASE_URL,config.SUPABASE_ANON_KEY);
 const endpoint=(config.SUPABASE_URL||'')+'/functions/v1/secure-invoice-access';
+const deviceId=sessionStorage.getItem('gt-secure-device')||crypto.randomUUID();
+sessionStorage.setItem('gt-secure-device',deviceId);
 const $=id=>document.getElementById(id);
 let accessToken='';
 function msg(id,text,error=false){const el=$(id);el.textContent=text;el.style.color=error?'#ff9b9b':'';}
 function phone(v){const d=String(v||'').replace(/\D/g,'');return /^[0-9]{8}$/.test(d)?'965'+d:/^965[0-9]{8}$/.test(d)?d:'';}
-async function invoke(action,data){const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json',apikey:config.SUPABASE_ANON_KEY,Authorization:'Bearer '+accessToken},body:JSON.stringify({action,...data}),cache:'no-store',credentials:'omit'});const b=await r.json().catch(()=>({}));if(!r.ok)throw Error(b.error||'تعذّر تنفيذ الطلب.');return b;}
+async function invoke(action,data){const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json',apikey:config.SUPABASE_ANON_KEY,Authorization:'Bearer '+accessToken},body:JSON.stringify({action,device_id:deviceId,...data}),cache:'no-store',credentials:'omit'});const b=await r.json().catch(()=>({}));if(!r.ok)throw Error(b.error||'تعذّر تنفيذ الطلب.');return b;}
 async function init(){
  if(!client||!config.SUPABASE_URL||!config.SUPABASE_ANON_KEY){document.body.textContent='إعدادات الدخول غير متاحة.';return;}
  const {data:{session}}=await client.auth.getSession();
@@ -59,6 +61,17 @@ $('lookup-reference').addEventListener('click',async()=>{
  const btn=$('lookup-reference');btn.disabled=true;
  try{const reference=$('session-reference').value.trim().toUpperCase();const data=await invoke('lookup_reference',{session_reference:reference});renderAudit(data);}
  catch(err){msg('staff-message',err.message,true);}finally{btn.disabled=false;}
+});
+$('preview-role-button').addEventListener('click',async()=>{
+ const btn=$('preview-role-button');btn.disabled=true;msg('preview-message','');
+ try{
+  const invoiceId=$('invoice').value;if(!invoiceId)throw Error('اختر فاتورة جديدة أولًا.');
+  const minutes=Number($('preview-minutes').value);if(!Number.isInteger(minutes)||minutes<1||minutes>1440)throw Error('أدخل مدة معاينة صحيحة.');
+  const result=await invoke('preview',{invoice_id:invoiceId,preview_role:$('preview-role').value,session_minutes:minutes});
+  sessionStorage.setItem('gt-secure-preview',result.session_token);
+  sessionStorage.setItem('gt-secure-device',deviceId);
+  location.href='/secure.html?invoice='+encodeURIComponent(invoiceId)+'&preview=1';
+ }catch(err){msg('preview-message',err.message,true);}finally{btn.disabled=false;}
 });
 $('list-invoice-events').addEventListener('click',async()=>{
  const btn=$('list-invoice-events');btn.disabled=true;
