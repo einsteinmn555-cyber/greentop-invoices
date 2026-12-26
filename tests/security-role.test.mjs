@@ -59,6 +59,16 @@ test('new portal never uses the legacy invoice token endpoint', async () => {
   assert.doesNotMatch(js, /get-invoice-url/);
 });
 
+test('security audit retention is configurable and cleaned at most daily', async () => {
+  const sql = await read('supabase/migrations/202612270004_security_log_retention.sql');
+  const api = await read('supabase/functions/secure-invoice-access/index.ts');
+  assert.match(sql, /event_retention_days smallint not null default 180 check \(event_retention_days between 30 and 365\)/i);
+  assert.match(sql, /now\(\) - interval '24 hours'/i);
+  assert.match(sql, /cleanup_expired_invoice_security/);
+  assert.match(api, /set_retention_days/);
+  assert.match(api, /cleanup_expired_invoice_security/);
+});
+
 test('one-time codes use a server-keyed HMAC rather than a guessable plain hash', async () => {
   const api = await read('supabase/functions/secure-invoice-access/index.ts');
   assert.match(api, /async function codeHmac/);
