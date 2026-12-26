@@ -276,7 +276,7 @@
     event.preventDefault();
     if (!invoiceId || !endpoint) return showMessage('رابط الفاتورة غير صحيح.', true);
     const phone = normalizePhone($('secure-phone').value);
-    const code = $('secure-code').value.trim();
+    const code = $('secure-code').value.trim().replace(/[٠-٩]/g, n => String('٠١٢٣٤٥٦٧٨٩'.indexOf(n))).replace(/[۰-۹]/g, n => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(n)));
     const role = $('secure-role').value;
     if (!phone || !/^\d{8}$/.test(code)) return showMessage('راجع رقم الهاتف ورمز الدخول.', true);
     submit.disabled = true;
