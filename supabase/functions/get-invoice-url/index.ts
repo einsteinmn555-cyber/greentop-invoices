@@ -62,7 +62,7 @@ Deno.serve(async (request) => {
 
     let invoiceQuery = adminClient
       .from('invoices')
-      .select('invoice_number, file_path, notes')
+      .select('invoice_number, file_path, notes, security_mode')
       .eq('is_enabled', true)
 
     invoiceQuery = hasValidShortCode
@@ -79,6 +79,12 @@ Deno.serve(async (request) => {
 
     if (!invoice?.file_path) {
       return json({ error: 'Invoice not found' }, 404)
+    }
+
+    // Legacy links remain valid only for invoices explicitly marked legacy.
+    // New invoices must use the separate role-based access function.
+    if (invoice.security_mode === 'role_v1') {
+      return json({ error: 'Use the verified access flow for this invoice' }, 403)
     }
 
     const { data: signedData, error: signedUrlError } = await adminClient.storage
