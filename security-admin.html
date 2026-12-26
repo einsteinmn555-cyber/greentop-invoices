@@ -37,6 +37,14 @@
     <p id="staff-message" class="message" role="status"></p>
   </section>
   <section class="card">
+    <h2>مدة الاحتفاظ بسجلات التأمين</h2>
+    <p class="hint">تُحذف أحداث الدخول والمشاهدة الأقدم من المدة المحددة. رموز الدخول والجلسات المنتهية تُنظف بعد 7 أيام من انتهائها. الحد الافتراضي 180 يومًا ويمكن تغييره.</p>
+    <label for="retention-days">عدد الأيام (من 30 إلى 365)</label><input id="retention-days" type="number" min="30" max="365" required>
+    <button id="save-retention" type="button">حفظ مدة الاحتفاظ</button>
+    <p id="retention-message" class="message" role="status"></p>
+    <p id="retention-last-cleanup" class="hint"></p>
+  </section>
+  <section class="card">
     <h2>معاينة بصفة</h2>
     <p class="hint">تفتح لك نسخة تجريبية للعميل أو الكابتن أو الموظف، وتُسجل كمعاينة للمالك ولا تُحسب مشاهدة للمستلم.</p>
     <label for="preview-role">الصفة المراد معاينتها</label><select id="preview-role"><option value="customer">العميل</option><option value="captain">الكابتن</option><option value="employee">الموظف</option></select>
