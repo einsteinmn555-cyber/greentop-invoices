@@ -32,7 +32,8 @@ before insert on public.invoices
 for each row execute function public.mark_new_invoice_role_security();
 
 create table if not exists public.invoice_security_role_assignments (
-  user_id uuid primary key references auth.users(id) on delete cascade,
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references auth.users(id) on delete set null,
   role text not null check (role in ('captain', 'employee')),
   display_name text not null check (char_length(trim(display_name)) between 1 and 120),
   phone text not null check (phone ~ '^965[0-9]{8}$'),
@@ -42,6 +43,9 @@ create table if not exists public.invoice_security_role_assignments (
   updated_at timestamptz not null default now(),
   constraint role_assignments_role_phone_unique unique (role, phone)
 );
+create unique index if not exists role_assignments_user_role_unique
+  on public.invoice_security_role_assignments (user_id, role)
+  where user_id is not null;
 
 create table if not exists public.invoice_security_access_codes (
   id uuid primary key default gen_random_uuid(),
