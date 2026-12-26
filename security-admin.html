@@ -39,6 +39,14 @@
     <p id="staff-message" class="message" role="status"></p>
   </section>
   <section class="card">
+    <h2>معاينة بصفة</h2>
+    <p class="hint">تفتح لك نسخة تجريبية للعميل أو الكابتن أو الموظف، وتُسجل كمعاينة للمالك ولا تُحسب مشاهدة للمستلم.</p>
+    <label for="preview-role">الصفة المراد معاينتها</label><select id="preview-role"><option value="customer">العميل</option><option value="captain">الكابتن</option><option value="employee">الموظف</option></select>
+    <label for="preview-minutes">مدة المعاينة بالدقائق</label><input id="preview-minutes" type="number" min="1" max="1440" required>
+    <button id="preview-role-button" type="button">فتح المعاينة</button>
+    <p id="preview-message" class="message" role="status"></p>
+  </section>
+  <section class="card">
     <h2>سجل المشاهدات ومحاولات الدخول</h2>
     <p class="hint">ابحث بالرقم المرجعي الظاهر على نسخة المستلم، أو اعرض آخر الأحداث المسجلة لفاتورة محددة.</p>
     <label for="session-reference">الرقم المرجعي</label><input id="session-reference" dir="ltr" placeholder="GT-XXXXXXXX">
