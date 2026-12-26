@@ -263,6 +263,16 @@ Deno.serve(async request => {
         return reply({ error: 'code_invalid_or_expired' }, 401);
       }
 
+      await db.from('invoice_security_access_events').insert({
+        invoice_id: invoiceId,
+        role,
+        recipient_phone: phone,
+        event_type: 'code_redeemed',
+        device_id_hash: deviceHash,
+        user_agent: userAgent,
+        detail: { code_id: result.code_id },
+      });
+
       const sessionToken = randomHex(32);
       const sessionReference = 'GT-' + randomHex(4).toUpperCase();
       const tokenHash = await sha256(sessionToken);
