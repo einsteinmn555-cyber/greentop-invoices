@@ -1,0 +1,58 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const read = path => readFile(new URL('../' + path, import.meta.url), 'utf8');
+
+test('future invoices use role security while historical invoices remain legacy', async () => {
+  const sql = await read('supabase/migrations/202612270001_invoice_role_security_foundation.sql');
+  assert.match(sql, /add column if not exists security_mode text not null default 'legacy'/i);
+  assert.match(sql, /before insert on public\.invoices/i);
+  assert.match(sql, /new\.security_mode := 'role_v1'/i);
+  assert.doesNotMatch(sql, /update\s+public\.invoices\s+set\s+security_mode/i);
+});
+
+test('security records are private and store only hashes', async () => {
+  const sql = await read('supabase/migrations/202612270001_invoice_role_security_foundation.sql');
+  for (const table of ['invoice_security_role_assignments','invoice_security_access_codes','invoice_security_access_sessions','invoice_security_access_events']) {
+    assert.match(sql, new RegExp('alter table public\\.' + table + ' enable row level security', 'i'));
+    assert.match(sql, new RegExp('revoke all on public\\.' + table, 'i'));
+  }
+  assert.match(sql, /code_hash text not null/i);
+  assert.match(sql, /session_token_hash text not null/i);
+  assert.match(sql, /for update/i);
+  assert.match(sql, /grant execute on function public\.consume_invoice_access_code[\s\S]*to service_role/i);
+});
+
+test('new portal never uses the legacy invoice token endpoint', async () => {
+  const js = await read('js/secure-portal.js');
+  assert.match(js, /secure-invoice-access/);
+  assert.match(js, /redeem_code/);
+  assert.match(js, /session_token/);
+  assert.match(js, /device_id/);
+  assert.match(js, /session_reference/);
+  assert.doesNotMatch(js, /get-invoice-url/);
+});
+
+test('legacy endpoint preserves old links and rejects role_v1 invoices only', async () => {
+  const ts = await read('supabase/functions/get-invoice-url/index.ts');
+  assert.match(ts, /security_mode/);
+  assert.match(ts, /invoice\.security_mode === 'role_v1'/);
+  assert.match(ts, /hasValidShortCode/);
+  assert.match(ts, /hasValidToken/);
+});
+
+test('captain view calculates collection from source fields and has separate customer view', async () => {
+  const js = await read('js/secure-portal.js');
+  assert.match(js, /status === 'partial' \? amount - paid : amount/);
+  assert.match(js, /PAID IN FULL/);
+  assert.match(js, /Do not start the trip until the outstanding amount is collected in full/);
+  assert.match(js, /secure-call/);
+  assert.match(js, /secure-wa/);
+});
+
+test('build includes the two new pages', async () => {
+  const build = await read('scripts/build.mjs');
+  assert.match(build, /'secure\.html'/);
+  assert.match(build, /'security-admin\.html'/);
+});
