@@ -59,6 +59,21 @@ test('new portal never uses the legacy invoice token endpoint', async () => {
   assert.doesNotMatch(js, /get-invoice-url/);
 });
 
+test('new invoice reviews stay open on the same browser and block a second device without OTP', async () => {
+  const sql = await read('supabase/migrations/202612270005_device_bound_customer_reviews.sql');
+  const js = await read('js/review.js');
+  const portal = await read('js/secure-portal.js');
+  assert.match(sql, /customer_reviews_invoice_id_unique/);
+  assert.match(sql, /get_invoice_review_status/);
+  assert.match(sql, /submit_invoice_review/);
+  assert.match(js, /localStorage/);
+  assert.match(js, /same_device/);
+  assert.match(js, /already_submitted/);
+  assert.match(js, /submit_invoice_review/);
+  assert.match(portal, /viewed\.review_url/);
+  assert.doesNotMatch(js, /captcha|otp/i);
+});
+
 test('security audit retention is configurable and cleaned at most daily', async () => {
   const sql = await read('supabase/migrations/202612270004_security_log_retention.sql');
   const api = await read('supabase/functions/secure-invoice-access/index.ts');
