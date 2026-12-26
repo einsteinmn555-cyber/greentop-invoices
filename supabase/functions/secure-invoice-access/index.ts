@@ -30,6 +30,18 @@ async function sha256(value: string) {
   return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
 }
 
+async function codeHmac(value: string, secret: string) {
+  const key = await crypto.subtle.importKey(
+    'raw',
+    encoder.encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+  const digest = await crypto.subtle.sign('HMAC', key, encoder.encode(value));
+  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+}
+
 function validUuid(value: unknown): value is string {
   return typeof value === 'string' &&
     /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
@@ -178,7 +190,7 @@ Deno.serve(async request => {
       if (revokeError) return reply({ error: 'code_issue_failed' }, 503);
 
       const code = randomDigits(8);
-      const codeHash = await sha256(code);
+      const codeHash = await codeHmac(code, serviceKey);
       const now = Date.now();
       const expiresAt = new Date(now + codeMinutes * 60_000).toISOString();
       const { data: inserted, error: insertError } = await db.from('invoice_security_access_codes')
