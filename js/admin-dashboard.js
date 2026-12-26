@@ -1007,13 +1007,20 @@
     }
 
     buildCustomerLink(invoice) {
+      const origin = this.config?.CUSTOMER_PORTAL_ORIGIN || window.location.origin;
+      const invoiceId = String(invoice?.invoice_id || invoice?.id || '').trim();
+      if (invoice?.security_mode === 'role_v1' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(invoiceId)) {
+        const url = new URL('/secure.html', origin);
+        url.searchParams.set('invoice', invoiceId);
+        return url.toString();
+      }
+
       const shortCode = String(invoice?.short_code || '').trim();
       if (/^[A-Za-z0-9_-]{16}$/.test(shortCode)) {
-        const origin = this.config?.CUSTOMER_PORTAL_ORIGIN || window.location.origin;
         return new URL(`/i/${shortCode}`, origin).toString();
       }
 
-      const url = new URL('/', window.location.origin);
+      const url = new URL('/', origin);
       url.searchParams.set('token', String(invoice?.secure_token || '').trim());
       return url.toString();
     }
