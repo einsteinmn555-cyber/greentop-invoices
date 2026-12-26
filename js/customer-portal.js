@@ -181,7 +181,21 @@
 
         const data = await response.json().catch(() => ({}));
 
-        if (!response.ok || !data?.url) {
+        if (!response.ok) {
+          throw new Error(data?.error || `invoice_request_${response.status}`);
+        }
+
+        if (data?.secure_url) {
+          const target = new URL(data.secure_url, this.config.CUSTOMER_PORTAL_ORIGIN);
+          const expected = new URL(this.config.CUSTOMER_PORTAL_ORIGIN);
+          if (target.origin !== expected.origin || target.pathname !== '/secure.html') {
+            throw new Error('secure_invoice_redirect_invalid');
+          }
+          window.location.replace(target.toString());
+          return;
+        }
+
+        if (!data?.url) {
           throw new Error(data?.error || `invoice_request_${response.status}`);
         }
 
