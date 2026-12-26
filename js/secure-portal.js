@@ -76,7 +76,7 @@
     login.hidden = true;
     result.hidden = false;
     if (viewed.role === 'captain') {
-      showCaptain(viewed.captain_data, viewed.session_reference, viewed.invoice_number);
+      showCaptain(viewed.captain_data, viewed.session_reference);
     } else if (viewed.role === 'employee') {
       $('secure-title').textContent = 'واجهة الموظف';
       $('secure-reference').textContent = viewed.session_reference || '';
@@ -93,7 +93,7 @@
     }
   }
 
-  function showCaptain(data, reference, invoiceNumber) {
+  function showCaptain(data, reference) {
     const root = $('captain-content');
     root.replaceChildren();
     root.hidden = false;
@@ -102,12 +102,16 @@
     $('secure-reference').textContent = reference || '';
     const d = data || {};
     const details = addSection(root, 'بيانات الرحلة');
-    addRow(details, 'رقم الفاتورة', invoiceNumber);
+    const serviceType = ({ trip: 'رحلة', subscription: 'اشتراك', rental: 'تأجير سيارة مع سائق' })[d.type] || '';
+    const serviceMode = d.rentalKind === 'hourly' ? 'بالساعة' : d.rentalKind === 'daily' ? 'يومي' : d.subscriptionKind === 'weekly' ? 'أسبوعي' : d.subscriptionKind === 'monthly' ? 'شهري' : '';
+    addRow(details, 'نوع الخدمة', [serviceType, serviceMode].filter(Boolean).join(' — '));
     addRow(details, 'من نقطة الانطلاق', d.pickup);
     addRow(details, 'إلى الوجهة', d.destination);
     addRow(details, 'المحطات بالترتيب', d.stops);
-    addRow(details, 'التاريخ', d.start);
-    addRow(details, 'الوقت', d.time);
+    addRow(details, 'تاريخ البداية', d.start);
+    addRow(details, 'تاريخ النهاية', d.end);
+    addRow(details, 'وقت الانطلاق', d.time);
+    addRow(details, 'وقت الانتهاء', d.endTime);
     addRow(details, 'السيارة / نوع الخدمة', d.vehicle);
     addRow(details, 'عدد الركاب', d.passengers);
     addRow(details, 'عدد الأطفال', d.children);
