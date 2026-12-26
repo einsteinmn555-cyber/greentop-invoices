@@ -1209,3 +1209,5 @@ textarea:disabled {
   .workspace-button { font-size: .72rem; gap: 4px; padding-inline: 4px; }
   .workspace-button:nth-child(n+3) svg { display: none; }
 }
+
+.security-admin-entry{position:fixed;z-index:30;top:12px;left:12px;background:#183f2a;color:#eaffef;border:1px solid #3c7950;border-radius:10px;padding:9px 12px;text-decoration:none;font:700 13px Tahoma,Arial,sans-serif;box-shadow:0 4px 18px #0005}
