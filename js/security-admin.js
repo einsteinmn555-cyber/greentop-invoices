@@ -18,6 +18,9 @@ async function init(){
  if(user?.user_metadata?.must_change_password===true){location.replace('/admin.html');return;}
  if(user?.email?.toLowerCase()!=='info@greentaxikw.com'){document.body.textContent='غير مصرح بالدخول.';return;}
  accessToken=session.access_token;
+ const retention=await invoke('get_retention',{});
+ $('retention-days').value=retention.settings.event_retention_days;
+ $('retention-last-cleanup').textContent=retention.settings.last_cleanup_at?'آخر تنظيف: '+new Date(retention.settings.last_cleanup_at).toLocaleString('ar-KW',{timeZone:'Asia/Kuwait'}):'لم يُسجل تنظيف سابق بعد.';
  const {data,error}=await client.from('invoices').select('id,invoice_number,security_mode,is_enabled').eq('security_mode','role_v1').eq('is_enabled',true).order('created_at',{ascending:false});
  const select=$('invoice');select.replaceChildren();
  if(error)throw error;
@@ -34,6 +37,11 @@ $('issue-form').addEventListener('submit',async e=>{
  }catch(err){msg('issue-message',err.message,true);}finally{btn.disabled=false;}
 });
 $('copy-code').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('issued-code').textContent);msg('issue-message','تم نسخ الرمز.');}catch{msg('issue-message','تعذّر النسخ التلقائي؛ انسخ الرمز يدويًا.');}});
+$('save-retention').addEventListener('click',async()=>{
+ const btn=$('save-retention');btn.disabled=true;msg('retention-message','');
+ try{const days=Number($('retention-days').value);await invoke('set_retention_days',{days});msg('retention-message','تم حفظ مدة الاحتفاظ: '+days+' يومًا.');}
+ catch(err){msg('retention-message',err.message,true);}finally{btn.disabled=false;}
+});
 $('staff-form').addEventListener('submit',async e=>{
  e.preventDefault();const btn=$('staff-button');btn.disabled=true;msg('staff-message','');
  try{const p=phone($('staff-phone').value);if(!p)throw Error('رقم الهاتف غير صحيح.');await invoke('assign_role',{role:$('staff-role').value,display_name:$('staff-name').value.trim(),phone:p});msg('staff-message','تم حفظ صفة الموظف ورقم الهاتف.');e.target.reset();}
