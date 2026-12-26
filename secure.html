@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="theme-color" content="#183528">
+  <title>GreenTop_Rotana | الدخول الآمن</title>
+  <link rel="icon" href="/assets/green-top-logo.webp" type="image/webp">
+  <link rel="stylesheet" href="/css/secure-portal.css">
+</head>
+<body>
+  <main class="secure-shell">
+    <header class="secure-brand">
+      <img src="/assets/green-top-logo.webp" alt="Green Top Rotana">
+      <div><strong>GreenTop_Rotana</strong><span>بوابة العرض الآمن للفواتير</span></div>
+    </header>
+    <section id="secure-login" class="secure-card">
+      <h1>التحقق قبل عرض الفاتورة</h1>
+      <p>لحماية بياناتك، أدخل رقم الهاتف الذي استلمت عليه رمز الدخول المرسل من جرين توب روتانا.</p>
+      <form id="secure-form">
+        <label for="secure-role">صفة المستلم</label>
+        <select id="secure-role" required>
+          <option value="customer">العميل</option>
+          <option value="captain">الكابتن</option>
+          <option value="employee">الموظف</option>
+        </select>
+        <label for="secure-phone">رقم الهاتف المسجل</label>
+        <input id="secure-phone" inputmode="numeric" autocomplete="tel" maxlength="11" placeholder="965XXXXXXXX" required>
+        <label for="secure-code">رمز الدخول لمرة واحدة</label>
+        <input id="secure-code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="أدخل الرمز المرسل إليك" required>
+        <button type="submit" id="secure-submit">تحقق واعرض</button>
+      </form>
+      <p id="secure-message" class="secure-message" role="status"></p>
+      <small>إذا لم يصلك الرمز أو انتهت صلاحيته، تواصل مع إدارة التشغيل لإصدار رمز جديد.</small>
+    </section>
+    <section id="secure-result" class="secure-card" hidden>
+      <div class="secure-result-head">
+        <h1 id="secure-title">الفاتورة</h1>
+        <span id="secure-reference" class="secure-reference"></span>
+      </div>
+      <div id="captain-content" hidden></div>
+      <div id="customer-content" hidden>
+        <p>تم التحقق من صلاحية العرض. لا تشارك هذا الرابط أو رمز الدخول مع أي شخص.</p>
+        <div id="secure-pdf" class="secure-pdf"></div>
+        <div class="secure-watermark" id="secure-watermark"></div>
+      </div>
+      <button id="secure-close" class="secondary-button" type="button">إنهاء العرض</button>
+    </section>
+    <footer>جرين توب روتانا · خدمة العملاء 67794281</footer>
+  </main>
+  <script src="/config.js"></script>
+  <script src="/js/secure-portal.js" defer></script>
+</body>
+</html>
