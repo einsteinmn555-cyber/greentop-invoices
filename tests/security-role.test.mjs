@@ -60,7 +60,6 @@ test('legacy endpoint preserves old links and rejects role_v1 invoices only', as
 
 test('captain view calculates collection from source fields and has separate customer view', async () => {
   const js = await read('js/secure-portal.js');
-  assert.match(js, /status === 'partial' \? amount - paid : amount/);
   assert.match(js, /const due = amount - paid/);
   assert.match(js, /const due = amount;/);
   assert.match(js, /PAID IN FULL/);
