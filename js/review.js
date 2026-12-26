@@ -125,6 +125,24 @@
         line.textContent = label + ': ' + String(review[key] || 0) + ' / 5';
         this.reviewSummary.appendChild(line);
       });
+      const yesNo = value => value === true ? 'نعم' : value === false ? 'لا' : '';
+      const choice = value => ({ yes: 'نعم', maybe: 'ربما', no: 'لا' })[value] || value || '';
+      const answers = [
+        ['extra_charge', 'هل طُلبت رسوم إضافية؟', yesNo(review.extra_charge)],
+        ['extra_charge_details', 'تفاصيل الرسوم الإضافية', review.extra_charge_details],
+        ['off_platform_offer', 'هل عُرض حجز خارج الشركة؟', yesNo(review.off_platform_offer)],
+        ['off_platform_details', 'تفاصيل العرض', review.off_platform_details],
+        ['use_again', 'هل ستستخدم الخدمة مرة أخرى؟', choice(review.use_again)],
+        ['recommend', 'هل توصي بالخدمة؟', choice(review.recommend)],
+        ['discovery_source', 'كيف تعرفت علينا؟', review.discovery_source],
+        ['notes', 'ملاحظاتك', review.notes],
+      ];
+      answers.forEach(([, label, value]) => {
+        if (value === undefined || value === null || String(value).trim() === '') return;
+        const line = document.createElement('span');
+        line.textContent = label + ': ' + String(value);
+        this.reviewSummary.appendChild(line);
+      });
       this.reviewSummary.hidden = false;
     }
 
