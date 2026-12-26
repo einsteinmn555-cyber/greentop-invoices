@@ -137,3 +137,66 @@ comment on column public.invoices.security_mode is
   'legacy preserves existing customer links; role_v1 is reserved for the new role-based access flow.';
 comment on schema invoice_security is
   'Private server-only role assignments, one-time codes, sessions, and audit events. Never expose through the Data API.';
+
+
+-- Atomic, row-locked code redemption prevents two devices consuming one code.
+create or replace function invoice_security.consume_access_code(
+  p_invoice_id uuid,
+  p_phone text,
+  p_role text,
+  p_code_hash text
+)
+returns table(status text, session_minutes smallint, code_id uuid, issued_by uuid)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_code invoice_security.access_codes%rowtype;
+begin
+  select * into v_code
+  from invoice_security.access_codes
+  where invoice_id = p_invoice_id
+    and recipient_phone = p_phone
+    and recipient_role = p_role
+    and revoked_at is null
+    and consumed_at is null
+  order by created_at desc
+  limit 1
+  for update;
+
+  if not found then
+    return query select 'not_found'::text, null::smallint, null::uuid, null::uuid;
+    return;
+  end if;
+
+  if v_code.expires_at <= now() then
+    return query select 'expired'::text, null::smallint, v_code.id, v_code.issued_by;
+    return;
+  end if;
+
+  if v_code.attempts >= v_code.max_attempts then
+    return query select 'locked'::text, null::smallint, v_code.id, v_code.issued_by;
+    return;
+  end if;
+
+  if v_code.code_hash <> p_code_hash then
+    update invoice_security.access_codes
+    set attempts = attempts + 1
+    where id = v_code.id;
+    return query select 'invalid'::text, null::smallint, v_code.id, v_code.issued_by;
+    return;
+  end if;
+
+  update invoice_security.access_codes
+  set consumed_at = now()
+  where id = v_code.id;
+
+  return query select 'success'::text, v_code.session_minutes, v_code.id, v_code.issued_by;
+end;
+$$;
+
+revoke all on function invoice_security.consume_access_code(uuid, text, text, text)
+  from public, anon, authenticated;
+grant execute on function invoice_security.consume_access_code(uuid, text, text, text)
+  to service_role;
