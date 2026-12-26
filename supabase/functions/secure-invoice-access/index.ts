@@ -265,7 +265,7 @@ Deno.serve(async request => {
         is_owner_preview: true,
         user_agent: userAgent,
         expires_at: new Date(Date.now() + sessionMinutes * 60_000).toISOString(),
-      }).select('id').single();
+      }).select('id, expires_at').single();
       if (error) return reply({ error: 'preview_creation_failed' }, 503);
       await db.schema('invoice_security').from('access_events').insert({
         invoice_id: invoiceId,
