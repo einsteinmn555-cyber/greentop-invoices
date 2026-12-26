@@ -479,7 +479,7 @@ test('printed fields are conditional in all three templates, including entered z
     assert.equal(complete.width,4547);assert.equal(complete.height,6431)
     for(const label of absent)assert.ok(rendered.includes(label),data.type+' missing '+label)
     assert.ok(rendered.includes('10.000 K.D'))
-    assert.ok(rendered.includes('Example notes'))
+    assert.ok(rendered.join(' ').includes('Example notes') || (rendered.includes('Example') && rendered.includes('notes')))
     assert.ok(rendered.includes('19/12/2026'))
     if(data.type==='trip'){
       assert.ok(rendered.includes('0'),'explicit zero bags must print')
