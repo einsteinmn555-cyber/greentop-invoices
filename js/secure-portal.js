@@ -129,14 +129,18 @@
     const status = String(d.status || '');
     const amount = Number(d.amount);
     const paid = Number(d.paid || 0);
-    if (status === 'paid') {
+    if (status === 'paid' && (
+      d.amount === undefined || d.amount === null || String(d.amount).trim() === '' ||
+      d.paid === undefined || d.paid === null || String(d.paid).trim() === '' ||
+      (Number.isFinite(amount) && Number.isFinite(paid) && paid >= amount)
+    )) {
       const box = document.createElement('div');
       box.className = 'paid-alert';
       box.textContent = 'مدفوع بالكامل — ممنوع التحصيل / PAID IN FULL — DO NOT COLLECT';
       payment.appendChild(box);
     } else if (
       status === 'unpaid' && d.amount !== undefined && d.amount !== null && String(d.amount).trim() !== '' &&
-      Number.isFinite(amount) && amount >= 0
+      Number.isFinite(amount) && amount >= 0 && (d.paid === undefined || d.paid === null || String(d.paid).trim() === '' || (Number.isFinite(paid) && paid === 0))
     ) {
       const due = amount;
       const box = document.createElement('div');
