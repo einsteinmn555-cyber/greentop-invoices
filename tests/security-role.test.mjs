@@ -26,6 +26,22 @@ test('security records are private and store only hashes', async () => {
   assert.match(sql, /grant execute on function public\.consume_invoice_access_code[\s\S]*to service_role/i);
 });
 
+test('chat-issued future invoices retain their source payload link', async () => {
+  const sql = await read('supabase/migrations/202612270003_preserve_chat_invoice_source.sql');
+  assert.match(sql, /returning id into new_invoice_id/i);
+  assert.match(sql, /set issued_at = now\(\), invoice_id = new_invoice_id/i);
+  assert.match(sql, /'invoice_id', new_invoice_id/i);
+});
+
+test('old short links route new invoices to code verification without exposing a PDF URL', async () => {
+  const edge = await read('supabase/functions/get-invoice-url/index.ts');
+  const portal = await read('js/customer-portal.js');
+  assert.match(edge, /secure_url/);
+  assert.match(edge, /secure\.html/);
+  assert.match(portal, /data\?\.secure_url/);
+  assert.match(portal, /window\.location\.replace/);
+});
+
 test('new portal never uses the legacy invoice token endpoint', async () => {
   const js = await read('js/secure-portal.js');
   assert.match(js, /secure-invoice-access/);
