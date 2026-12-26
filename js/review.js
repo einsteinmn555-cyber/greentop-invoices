@@ -15,6 +15,11 @@
       this.form = document.getElementById('review-form');
       this.panel = document.getElementById('review-panel');
       this.successPanel = document.getElementById('success-panel');
+      this.blockedPanel = document.getElementById('review-access-blocked');
+      this.reviewSummary = document.getElementById('review-summary');
+      this.invoiceId = '';
+      this.invoiceReviewMode = false;
+      this.invoiceReviewDeviceHash = '';
       this.submitButton = document.getElementById('submit-review');
       this.formError = document.getElementById('form-error');
       this.ratings = Object.fromEntries(RATING_FIELDS.map((field) => [field, 0]));
@@ -35,6 +40,10 @@
         this.supabase = window.supabase.createClient(config.SUPABASE_URL, config.SUPABASE_ANON_KEY, {
           auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
         });
+        this.initializeInvoiceReviewMode().catch((error) => {
+          console.error('Invoice review status check failed:', error);
+          this.showFormError('تعذّر التحقق من حالة التقييم الآن. حاول مرة أخرى بعد قليل.');
+        });
       } catch (error) {
         console.error('Review form initialization failed:', error);
         this.showFormError('تعذّر تجهيز نموذج التقييم الآن. حاول مرة أخرى بعد قليل.');
@@ -42,6 +51,79 @@
       } finally {
         this.hideSplash();
       }
+    }
+
+    async hashDeviceToken(token) {
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
+      return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+    }
+
+    createDeviceToken() {
+      const bytes = crypto.getRandomValues(new Uint8Array(32));
+      return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+    }
+
+    async initializeInvoiceReviewMode() {
+      const params = new URLSearchParams(window.location.search);
+      this.invoiceId = String(params.get('invoice') || '').trim();
+      if (!this.invoiceId) return;
+
+      this.invoiceReviewMode = true;
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(this.invoiceId)) {
+        this.panel?.classList.add('hidden');
+        this.blockedPanel?.classList.remove('hidden');
+        return;
+      }
+
+      const storageKey = 'gt-review-device-' + this.invoiceId;
+      let deviceToken = localStorage.getItem(storageKey);
+      if (!/^[a-f0-9]{64}$/.test(deviceToken || '')) {
+        deviceToken = this.createDeviceToken();
+        localStorage.setItem(storageKey, deviceToken);
+      }
+      this.invoiceReviewDeviceHash = await this.hashDeviceToken(deviceToken);
+
+      const { data, error } = await this.supabase.rpc('get_invoice_review_status', {
+        p_invoice_id: this.invoiceId,
+        p_device_token_hash: this.invoiceReviewDeviceHash,
+      });
+      if (error) throw error;
+
+      if (data?.status === 'same_device') {
+        this.panel?.classList.add('hidden');
+        this.blockedPanel?.classList.add('hidden');
+        this.successPanel?.classList.remove('hidden');
+        this.renderReviewSummary(data.review || {});
+      } else if (data?.status === 'already_submitted') {
+        this.panel?.classList.add('hidden');
+        this.successPanel?.classList.add('hidden');
+        this.blockedPanel?.classList.remove('hidden');
+      } else if (data?.status === 'available') {
+        this.blockedPanel?.classList.add('hidden');
+      } else {
+        throw new Error('review_status_invalid');
+      }
+    }
+
+    renderReviewSummary(review) {
+      if (!this.reviewSummary) return;
+      const labels = [
+        ['overall_rating', 'التقييم العام'],
+        ['punctuality_rating', 'الالتزام بالمواعيد'],
+        ['captain_rating', 'تقييم الكابتن'],
+        ['car_rating', 'تقييم السيارة'],
+        ['booking_rating', 'تجربة الحجز'],
+      ];
+      this.reviewSummary.replaceChildren();
+      const heading = document.createElement('strong');
+      heading.textContent = 'تقييمك السابق محفوظ على هذا الجهاز';
+      this.reviewSummary.appendChild(heading);
+      labels.forEach(([key, label]) => {
+        const line = document.createElement('span');
+        line.textContent = label + ': ' + String(review[key] || 0) + ' / 5';
+        this.reviewSummary.appendChild(line);
+      });
+      this.reviewSummary.hidden = false;
     }
 
     hideSplash() {
@@ -192,11 +274,29 @@
 
       this.setBusy(true);
       try {
-        const { error } = await this.supabase.rpc('submit_customer_review', payload);
-        if (error) throw error;
+        const rpcName = this.invoiceReviewMode ? 'submit_invoice_review' : 'submit_customer_review';
+        const reviewPayload = this.invoiceReviewMode
+          ? { ...payload, p_invoice_id: this.invoiceId, p_device_token_hash: this.invoiceReviewDeviceHash }
+          : payload;
+        const { error } = await this.supabase.rpc(rpcName, reviewPayload);
+        if (error) {
+          if (this.invoiceReviewMode && String(error.message || '').includes('review_already_submitted')) {
+            await this.initializeInvoiceReviewMode();
+            return;
+          }
+          throw error;
+        }
 
         this.panel.classList.add('hidden');
+        this.blockedPanel?.classList.add('hidden');
         this.successPanel.classList.remove('hidden');
+        if (this.invoiceReviewMode) this.renderReviewSummary({
+          overall_rating: this.ratings.overall_rating,
+          punctuality_rating: this.ratings.punctuality_rating,
+          captain_rating: this.ratings.captain_rating,
+          car_rating: this.ratings.car_rating,
+          booking_rating: this.ratings.booking_rating,
+        });
         window.scrollTo({ top: 0, behavior: 'smooth' });
       } catch (error) {
         console.error('Review submission failed:', error);
