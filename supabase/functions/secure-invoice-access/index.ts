@@ -101,7 +101,7 @@ Deno.serve(async request => {
         .eq('session_reference', reference).maybeSingle();
       if (sessionError) return reply({ error: 'lookup_failed' }, 503);
       const { data: events, error: eventsError } = await db.from('invoice_security_access_events')
-        .select('event_type, role, actor_user_id, device_id_hash, user_agent, detail, created_at')
+        .select('event_type, role, actor_user_id, recipient_phone, device_id_hash, user_agent, detail, created_at')
         .eq('session_reference', reference).order('created_at', { ascending: true }).limit(100);
       if (eventsError) return reply({ error: 'lookup_failed' }, 503);
       return reply({ success: true, session: session || null, events: events || [] });
@@ -112,7 +112,7 @@ Deno.serve(async request => {
       const invoiceId = body.invoice_id;
       if (!validUuid(invoiceId)) return reply({ error: 'invalid_invoice' }, 400);
       const { data: events, error } = await db.from('invoice_security_access_events')
-        .select('event_type, role, actor_user_id, session_reference, device_id_hash, user_agent, detail, created_at')
+        .select('event_type, role, actor_user_id, recipient_phone, session_reference, device_id_hash, user_agent, detail, created_at')
         .eq('invoice_id', invoiceId).order('created_at', { ascending: false }).limit(100);
       if (error) return reply({ error: 'lookup_failed' }, 503);
       return reply({ success: true, events: events || [] });
@@ -210,6 +210,7 @@ Deno.serve(async request => {
         invoice_id: invoiceId,
         role,
         actor_user_id: actor.id,
+        recipient_phone: phone,
         event_type: 'code_issued',
         detail: { code_id: inserted.id, reason, code_expires_at: expiresAt, session_minutes: sessionMinutes },
       });
@@ -253,6 +254,7 @@ Deno.serve(async request => {
         await db.from('invoice_security_access_events').insert({
           invoice_id: invoiceId,
           role,
+          recipient_phone: phone,
           event_type: 'code_rejected',
           device_id_hash: deviceHash,
           user_agent: userAgent,
@@ -282,6 +284,7 @@ Deno.serve(async request => {
         invoice_id: invoiceId,
         session_id: session.id,
         role,
+        recipient_phone: phone,
         event_type: 'session_created',
         session_reference: sessionReference,
         device_id_hash: deviceHash,
@@ -335,7 +338,7 @@ Deno.serve(async request => {
       const token = safeText(body.session_token, 128);
       if (!/^[a-f0-9]{64}$/.test(token)) return reply({ error: 'invalid_session' }, 401);
       const { data: session, error: sessionError } = await db.from('invoice_security_access_sessions')
-        .select('id, invoice_id, role, preview_role, is_owner_preview, session_reference, device_id_hash, expires_at, revoked_at')
+        .select('id, invoice_id, role, preview_role, recipient_phone, is_owner_preview, session_reference, device_id_hash, expires_at, revoked_at')
         .eq('session_token_hash', await sha256(token)).maybeSingle();
       if (sessionError || !session || session.revoked_at || new Date(session.expires_at).getTime() <= Date.now() || !deviceHash || session.device_id_hash !== deviceHash) {
         return reply({ error: 'session_expired' }, 401);
@@ -354,6 +357,7 @@ Deno.serve(async request => {
           invoice_id: session.invoice_id,
           session_id: session.id,
           role: effectiveRole,
+          recipient_phone: session.recipient_phone,
           event_type: 'invoice_viewed',
           session_reference: session.session_reference,
           device_id_hash: session.device_id_hash,
@@ -387,7 +391,8 @@ Deno.serve(async request => {
       await db.from('invoice_security_access_events').insert({
         invoice_id: session.invoice_id,
         session_id: session.id,
-        role: session.role,
+        role: effectiveRole,
+        recipient_phone: session.recipient_phone,
         event_type: 'invoice_viewed',
         session_reference: session.session_reference,
         device_id_hash: session.device_id_hash,
