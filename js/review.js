@@ -69,6 +69,7 @@
       if (!this.invoiceId) return;
 
       this.invoiceReviewMode = true;
+      this.submitButton.disabled = true;
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(this.invoiceId)) {
         this.panel?.classList.add('hidden');
         this.blockedPanel?.classList.remove('hidden');
@@ -100,6 +101,7 @@
         this.blockedPanel?.classList.remove('hidden');
       } else if (data?.status === 'available') {
         this.blockedPanel?.classList.add('hidden');
+        this.submitButton.disabled = false;
       } else {
         throw new Error('review_status_invalid');
       }
