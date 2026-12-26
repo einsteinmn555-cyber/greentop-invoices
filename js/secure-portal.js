@@ -47,7 +47,7 @@
 
   function showMessage(text, error = false) {
     message.textContent = text;
-    message.style.color = error ? '#ff9b9b' : '';
+    message.classList.toggle('is-error', error);
   }
 
   function addRow(parent, label, value) {
@@ -234,16 +234,14 @@
       const viewport = page.getViewport({ scale: width / base.width });
       const scale = Math.min(Math.max(devicePixelRatio || 1, 1), 2);
       const figure = document.createElement('figure');
-      figure.style.cssText = 'position:relative;margin:0 0 12px';
+      figure.className = 'secure-page';
       const canvas = document.createElement('canvas');
       canvas.width = Math.floor(viewport.width * scale);
       canvas.height = Math.floor(viewport.height * scale);
-      canvas.style.width = Math.floor(viewport.width) + 'px';
-      canvas.style.height = Math.floor(viewport.height) + 'px';
       figure.appendChild(canvas);
       const mark = document.createElement('span');
       mark.textContent = 'نسخة خاصة بالمستلم • ' + reference;
-      mark.style.cssText = 'position:absolute;bottom:10px;left:14px;color:#435b4b;background:#ffffffc9;padding:3px 6px;border-radius:4px;font:10px Arial;direction:ltr;opacity:.85';
+      mark.className = 'page-watermark';
       figure.appendChild(mark);
       root.appendChild(figure);
       await page.render({
