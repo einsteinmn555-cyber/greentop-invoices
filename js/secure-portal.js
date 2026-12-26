@@ -5,6 +5,8 @@
   const endpoint = config.SUPABASE_URL ? config.SUPABASE_URL + '/functions/v1/secure-invoice-access' : '';
   const params = new URLSearchParams(location.search);
   const invoiceId = (params.get('invoice') || '').trim();
+  const previewToken = (params.get('preview') || '').trim();
+  const previewDevice = (params.get('device') || '').trim();
   const login = $('secure-login'), result = $('secure-result'), form = $('secure-form');
   const message = $('secure-message'), submit = $('secure-submit');
   let sessionToken = '', deviceId = '';
@@ -68,6 +70,27 @@
     section.appendChild(heading);
     parent.appendChild(section);
     return section;
+  }
+
+  async function showViewed(viewed) {
+    login.hidden = true;
+    result.hidden = false;
+    if (viewed.role === 'captain') {
+      showCaptain(viewed.captain_data, viewed.session_reference, viewed.invoice_number);
+    } else if (viewed.role === 'employee') {
+      $('secure-title').textContent = 'واجهة الموظف';
+      $('secure-reference').textContent = viewed.session_reference || '';
+      $('captain-content').hidden = false;
+      $('customer-content').hidden = true;
+      $('captain-content').textContent = 'تم التحقق من صلاحية الموظف. لا تتضمن هذه الواجهة روابط العميل أو بيانات الفاتورة أو نسخة الكابتن. يرجى الرجوع إلى إدارة التشغيل لتنفيذ الإجراء المطلوب.';
+    } else {
+      $('secure-title').textContent = 'فاتورتك';
+      $('secure-reference').textContent = viewed.session_reference || '';
+      $('customer-content').hidden = false;
+      $('captain-content').hidden = true;
+      $('secure-watermark').textContent = 'نسخة خاصة بالمستلم • ' + viewed.session_reference;
+      await renderPdf(viewed.url, viewed.session_reference);
+    }
   }
 
   function showCaptain(data, reference, invoiceNumber) {
@@ -265,24 +288,7 @@
       sessionToken = redeemed.session_token;
       sessionStorage.setItem('gt-secure-session', sessionToken);
       const viewed = await call('view', { session_token: sessionToken });
-      login.hidden = true;
-      result.hidden = false;
-      if (viewed.role === 'captain') {
-        showCaptain(viewed.captain_data, viewed.session_reference, viewed.invoice_number);
-      } else if (viewed.role === 'employee') {
-        $('secure-title').textContent = 'واجهة الموظف';
-        $('secure-reference').textContent = viewed.session_reference || '';
-        $('captain-content').hidden = false;
-        $('customer-content').hidden = true;
-        $('captain-content').textContent = 'تم التحقق من صلاحية الموظف. لا تتضمن هذه الواجهة روابط العميل أو بيانات الفاتورة أو نسخة الكابتن. يرجى الرجوع إلى إدارة التشغيل لتنفيذ الإجراء المطلوب.';
-      } else {
-        $('secure-title').textContent = 'فاتورتك';
-        $('secure-reference').textContent = viewed.session_reference || '';
-        $('customer-content').hidden = false;
-        $('captain-content').hidden = true;
-        $('secure-watermark').textContent = 'نسخة خاصة بالمستلم • ' + viewed.session_reference;
-        await renderPdf(viewed.url, viewed.session_reference);
-      }
+      await showViewed(viewed);
     } catch (error) {
       showMessage(error.message === 'code_invalid_or_expired'
         ? 'الرمز غير صحيح أو انتهت صلاحيته. تواصل مع الشركة لإصدار رمز جديد.'
@@ -316,9 +322,17 @@
     sessionStorage.removeItem('gt-secure-session');
   });
 
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(previewDevice)) {
+    sessionStorage.setItem('gt-secure-device', previewDevice);
+  }
   deviceId = getDeviceId();
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(invoiceId)) {
     showMessage('رابط الفاتورة غير صحيح أو غير مكتمل.', true);
     submit.disabled = true;
+  } else if (/^[a-f0-9]{64}$/.test(previewToken)) {
+    sessionToken = previewToken;
+    call('view', { session_token: previewToken })
+      .then(showViewed)
+      .catch(() => showMessage('تعذّر فتح معاينة المالك أو انتهت صلاحيتها.', true));
   }
 })();
