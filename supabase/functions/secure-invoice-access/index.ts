@@ -112,7 +112,7 @@ Deno.serve(async request => {
       const reason = safeText(body.reason, 300);
       const codeMinutes = Number(body.code_minutes);
       const sessionMinutes = Number(body.session_minutes);
-      if (!validUuid(invoiceId) || !validPhone(phone) || !deviceRaw ||
+      if (!validUuid(invoiceId) || !validPhone(phone) ||
           !['customer', 'captain', 'employee'].includes(role) ||
           reason.length < 2 || !Number.isInteger(codeMinutes) || codeMinutes < 1 || codeMinutes > 1440 ||
           !Number.isInteger(sessionMinutes) || sessionMinutes < 1 || sessionMinutes > 1440) {
